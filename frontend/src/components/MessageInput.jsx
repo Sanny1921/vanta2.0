@@ -203,6 +203,47 @@ const CATEGORIES = ['All', 'Smileys', 'Gestures', 'Hearts', 'Symbols', 'Animals'
 
 const BASE_URL = import.meta.env.VITE_API_URL || import.meta.env.VITE_SOCKET_URL || window.location.origin;
 
+// Scale large photos down before upload so they fit the server limit
+const compressImage = (file) =>
+  new Promise((resolve, reject) => {
+    if (file.size <= 800 * 1024) {
+      resolve(file);
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const MAX_DIM = 1600;
+      let { width, height } = img;
+      if (width > MAX_DIM || height > MAX_DIM) {
+        const scale = MAX_DIM / Math.max(width, height);
+        width = Math.max(1, Math.round(width * scale));
+        height = Math.max(1, Math.round(height * scale));
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+      canvas.toBlob(
+        (blob) => {
+          if (blob) {
+            resolve(blob);
+          } else {
+            reject(new Error('Could not process that image.'));
+          }
+        },
+        'image/jpeg',
+        0.85
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('Could not read that image.'));
+    };
+    img.src = url;
+  });
+
 const formatTime = (seconds) => {
   const mins = Math.floor(seconds / 60);
   const secs = Math.floor(seconds % 60);
@@ -212,6 +253,7 @@ const formatTime = (seconds) => {
 export default function MessageInput({
   onSendMessage,
   onSendVoiceMessage,
+  onSendImageMessage,
   onTypingStart,
   onTypingStop,
   onRecordingStart = () => {},
@@ -246,6 +288,12 @@ export default function MessageInput({
   const audioStreamRef = useRef(null);
   const recordingTimerRef = useRef(null);
   const previewAudioRef = useRef(null);
+  const fileInputRef = useRef(null);
+
+  // Photo preview states
+  const [imageBlob, setImageBlob] = useState(null);
+  const [imagePreviewUrl, setImagePreviewUrl] = useState(null);
+  const [isSendingImage, setIsSendingImage] = useState(false);
 
   // Close emoji picker when clicking outside of it
   useEffect(() => {
@@ -277,8 +325,11 @@ export default function MessageInput({
       if (audioUrl) {
         URL.revokeObjectURL(audioUrl);
       }
+      if (imagePreviewUrl) {
+        URL.revokeObjectURL(imagePreviewUrl);
+      }
     };
-  }, [audioUrl]);
+  }, [audioUrl, imagePreviewUrl]);
 
   // Start Voice Recording
   const startRecording = async () => {
@@ -548,7 +599,90 @@ export default function MessageInput({
   };
 
   const handleAttachment = () => {
-    showToast('Attachments are disabled in this room.', 'info');
+    if (disabled) return;
+    fileInputRef.current?.click();
+  };
+
+  // Photo selection -> local preview
+  const handleImageSelect = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file || disabled) return;
+
+    if (!file.type.startsWith('image/')) {
+      showToast('Only photos can be sent.', 'error');
+      return;
+    }
+
+    if (file.size > 15 * 1024 * 1024) {
+      showToast('Photo is too large. Please pick one under 15 MB.', 'error');
+      return;
+    }
+
+    try {
+      const blob = await compressImage(file);
+      if (blob.size > 2 * 1024 * 1024) {
+        showToast('Photo is still too large after shrinking. Try a smaller one.', 'error');
+        return;
+      }
+      setImageBlob(blob);
+      setImagePreviewUrl(URL.createObjectURL(blob));
+    } catch (err) {
+      console.error('[MessageInput] Image processing error:', err);
+      showToast(err.message || 'Could not process that image.', 'error');
+    }
+  };
+
+  // Discard Photo Preview
+  const discardImage = () => {
+    if (imagePreviewUrl) {
+      URL.revokeObjectURL(imagePreviewUrl);
+    }
+    setImageBlob(null);
+    setImagePreviewUrl(null);
+    setIsSendingImage(false);
+  };
+
+  // Upload and Send photo message
+  const sendImageMessage = async () => {
+    if (!imageBlob || disabled || !roomId || isSendingImage) return;
+
+    setIsSendingImage(true);
+    try {
+      const cleanBaseUrl = BASE_URL.replace(/\/+$/, '');
+      const uploadUrl = `${cleanBaseUrl}/api/rooms/${roomId}/images`;
+      const roomUserId = sessionStorage.getItem('vanta_room_user_id');
+
+      if (!roomUserId) {
+        throw new Error('Not joined to any room.');
+      }
+
+      const response = await fetch(uploadUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': imageBlob.type || 'image/jpeg',
+          'x-room-user-id': roomUserId
+        },
+        body: imageBlob
+      });
+
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.error || `Upload failed with status ${response.status}`);
+      }
+
+      const data = await response.json();
+
+      if (onSendImageMessage) {
+        onSendImageMessage(data.fileUrl);
+      }
+
+      discardImage();
+    } catch (err) {
+      console.error('[MessageInput] Image upload error:', err);
+      showToast(err.message || 'Failed to send photo.', 'error');
+      setIsSendingImage(false);
+    }
   };
 
   const handleEmojiSelect = (emoji) => {
@@ -591,6 +725,8 @@ export default function MessageInput({
               <span className="reply-to-text">
                 {replyingTo.type === 'voice' 
                   ? `Voice message • ${formatTime(replyingTo.duration)}` 
+                  : replyingTo.type === 'image'
+                  ? 'Photo'
                   : replyingTo.content}
               </span>
             </div>
@@ -753,6 +889,37 @@ export default function MessageInput({
             onEnded={handlePreviewEnded}
           />
         </div>
+      ) : imagePreviewUrl ? (
+        <div className="preview-state-layout">
+          <button
+            type="button"
+            className="btn-discard-voice"
+            onClick={discardImage}
+            title="Discard photo"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M3 6h18m-2 0v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2m-6 5v6m4-6v6" />
+            </svg>
+          </button>
+
+          <div className="voice-preview-bar image-preview-bar">
+            <img src={imagePreviewUrl} alt="Photo preview" className="image-preview-thumb" />
+            <span className="image-preview-label">{isSendingImage ? 'Sending photo...' : 'Photo ready to send'}</span>
+          </div>
+
+          <button
+            type="button"
+            className="btn-send-voice"
+            onClick={sendImageMessage}
+            disabled={isSendingImage || disabled}
+            title="Send photo"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <line x1="22" y1="2" x2="11" y2="13"></line>
+              <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+            </svg>
+          </button>
+        </div>
       ) : (
         <form className="message-input-form" onSubmit={handleSubmit}>
           <button
@@ -761,7 +928,7 @@ export default function MessageInput({
             onClick={handleAttachment}
             onMouseDown={(e) => e.preventDefault()}
             disabled={disabled}
-            title="Attach file"
+            title="Send a photo"
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" /></svg>
           </button>
@@ -808,6 +975,14 @@ export default function MessageInput({
           )}
         </form>
       )}
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        style={{ display: 'none' }}
+        onChange={handleImageSelect}
+      />
     </div>
   );
 }
@@ -815,6 +990,7 @@ export default function MessageInput({
 MessageInput.propTypes = {
   onSendMessage: PropTypes.func.isRequired,
   onSendVoiceMessage: PropTypes.func.isRequired,
+  onSendImageMessage: PropTypes.func,
   onTypingStart: PropTypes.func.isRequired,
   onTypingStop: PropTypes.func.isRequired,
   onRecordingStart: PropTypes.func,

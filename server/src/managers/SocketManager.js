@@ -572,13 +572,23 @@ class SocketManager {
     try {
       const { roomId, content, type, mediaUrl, duration, replyTo } = data;
       const isVoice = type === 'voice';
+      const isImage = type === 'image';
+      const isMedia = isVoice || isImage;
 
       if (!roomId) return;
-      if (!isVoice && (!content || content.trim() === '')) {
+      if (!isMedia && (!content || content.trim() === '')) {
         return;
       }
-      if (isVoice && (!mediaUrl || mediaUrl.trim() === '')) {
+      if (isMedia && (!mediaUrl || mediaUrl.trim() === '')) {
         return;
+      }
+
+      // Photos must point to a file uploaded through this room's image endpoint
+      if (isImage) {
+        const expectedPrefix = `/api/rooms/${roomId}/images/`;
+        if (typeof mediaUrl !== 'string' || !mediaUrl.startsWith(expectedPrefix)) {
+          return;
+        }
       }
 
       const room = roomManager.getRoom(roomId);
@@ -614,13 +624,13 @@ class SocketManager {
 
       // Sanitize and limit message content
       let sanitizedContent = '';
-      if (!isVoice) {
+      if (!isMedia) {
         sanitizedContent = sanitizeContent(content, 2000);
         if (!sanitizedContent || sanitizedContent.trim() === '') {
           return;
         }
       } else {
-        sanitizedContent = '[Voice Message]';
+        sanitizedContent = isVoice ? '[Voice Message]' : '[Photo]';
       }
 
       // Create message

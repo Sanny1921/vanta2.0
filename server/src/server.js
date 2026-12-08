@@ -5,6 +5,7 @@ import cors from 'cors';
 import socketManager from './managers/SocketManager.js';
 import lifecycleManager from './managers/LifecycleManager.js';
 import voiceRoutes from './routes/voiceRoutes.js';
+import imageRoutes from './routes/imageRoutes.js';
 import { clearAllVoiceFiles } from './utils/voiceCleanup.js';
 
 const PORT = process.env.PORT || 3001;
@@ -25,6 +26,9 @@ app.use(express.json());
 
 // Mount voice message API routes
 app.use('/api', voiceRoutes);
+
+// Mount photo message API routes
+app.use('/api', imageRoutes);
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {

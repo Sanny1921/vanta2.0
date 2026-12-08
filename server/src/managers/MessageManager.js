@@ -1,5 +1,6 @@
 import { generateId, getCurrentTimestamp } from '../utils/helpers.js';
 import { deleteVoiceFile } from '../utils/voiceCleanup.js';
+import { deleteImageFile } from '../utils/imageCleanup.js';
 
 class MessageManager {
   constructor() {
@@ -24,8 +25,8 @@ class MessageManager {
 
     // Determine type-specific expiry duration
     let msgExpiryMs;
-    if (type === 'voice') {
-      msgExpiryMs = 300 * 1000; // 5 minutes for voice messages
+    if (type === 'voice' || type === 'image') {
+      msgExpiryMs = 300 * 1000; // 5 minutes for media messages
     } else {
       msgExpiryMs = expiresAtMs || (60 * 1000); // Respect room settings or default to 60s for text
     }
@@ -83,6 +84,8 @@ class MessageManager {
       const msg = roomMessages[index];
       if (msg.type === 'voice') {
         deleteVoiceFile(roomId, messageId);
+      } else if (msg.type === 'image') {
+        deleteImageFile(roomId, messageId);
       }
       roomMessages.splice(index, 1);
       return true;
@@ -107,9 +110,11 @@ class MessageManager {
         activeMessages.push(msg);
       } else {
         expiredMessages.push(msg);
-        // Automatically delete associated voice file if it expires
+        // Automatically delete associated media file if it expires
         if (msg.type === 'voice') {
           deleteVoiceFile(roomId, msg.messageId);
+        } else if (msg.type === 'image') {
+          deleteImageFile(roomId, msg.messageId);
         }
       }
     });

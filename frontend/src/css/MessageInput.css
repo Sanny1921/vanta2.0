@@ -764,3 +764,23 @@
 [data-theme="light"] .reply-bar {
   background-color: rgba(var(--vanta-accent-rgb), 0.08);
 }
+
+.image-preview-bar {
+  gap: 12px;
+}
+
+.image-preview-thumb {
+  height: 32px;
+  width: 32px;
+  min-width: 32px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.image-preview-label {
+  font-size: 13px;
+  color: var(--vanta-text-muted, #aaa);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

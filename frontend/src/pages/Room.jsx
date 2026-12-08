@@ -747,6 +747,17 @@ export default function Room() {
             });
             setReplyingTo(null);
           }}
+          onSendImageMessage={(mediaUrl) => {
+            socketService.emit('message-send', {
+              roomId: currentRoom,
+              senderDisplayName: displayName,
+              content: '[Photo]',
+              type: 'image',
+              mediaUrl,
+              replyTo: replyingTo?.messageId || null
+            });
+            setReplyingTo(null);
+          }}
           onTypingStart={() => socketService.typingStart({ roomId: currentRoom, displayName })}
           onTypingStop={() => socketService.typingStop({ roomId: currentRoom, displayName })}
           onRecordingStart={() => socketService.recordingStart({ roomId: currentRoom, displayName })}

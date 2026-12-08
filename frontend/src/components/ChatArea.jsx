@@ -2,6 +2,7 @@ import PropTypes from 'prop-types';
 import { useUI } from '../context/UIContext';
 import { getAppUrl } from '../config/constants';
 import VoicePlayer from './VoicePlayer';
+import ImageMessage from './ImageMessage';
 import '../css/ChatArea.css';
 
 export default function ChatArea({
@@ -13,7 +14,7 @@ export default function ChatArea({
   onReply
 }) {
   const { showToast } = useUI();
-  const hasUserMessages = messages.some(msg => msg.type === 'user' || msg.type === 'voice');
+  const hasUserMessages = messages.some(msg => msg.type === 'user' || msg.type === 'voice' || msg.type === 'image');
 
   const handleCopyLink = () => {
     const appUrl = getAppUrl();
@@ -61,6 +62,8 @@ export default function ChatArea({
           <span className="reply-preview-text">
             {originalMessage.type === 'voice' 
               ? `Voice message • ${formatVoiceDuration(originalMessage.duration)}` 
+              : originalMessage.type === 'image'
+              ? 'Photo'
               : originalMessage.content}
           </span>
         </div>
@@ -192,6 +195,11 @@ export default function ChatArea({
                       duration={msg.duration}
                       messageId={msg.messageId}
                       roomId={roomId}
+                    />
+                  ) : msg.type === 'image' ? (
+                    <ImageMessage
+                      src={msg.mediaUrl}
+                      messageId={msg.messageId}
                     />
                   ) : (
                     msg.content

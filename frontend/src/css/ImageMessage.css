@@ -1,0 +1,46 @@
+.image-message-link {
+  display: inline-block;
+}
+
+.image-message-img {
+  display: block;
+  max-width: min(320px, 100%);
+  max-height: 320px;
+  border-radius: 12px;
+  cursor: zoom-in;
+  object-fit: contain;
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.image-message-loading {
+  width: 120px;
+  height: 90px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.image-message-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(128, 128, 128, 0.3);
+  border-top-color: var(--vanta-accent, #7c5cff);
+  border-radius: 50%;
+  animation: image-message-spin 0.8s linear infinite;
+}
+
+@keyframes image-message-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.image-message-error {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.06);
+  color: var(--vanta-text-muted, #888);
+  font-size: 13px;
+}
