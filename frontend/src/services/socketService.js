@@ -245,6 +245,10 @@ class SocketService {
     this.emit('message-send', data);
   }
 
+  markSeen(data) {
+    this.emit('message-seen', data);
+  }
+
   leaveRoom(data) {
     this.emit('leave-room', data);
   }

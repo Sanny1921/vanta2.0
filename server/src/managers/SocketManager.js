@@ -69,6 +69,10 @@ class SocketManager {
         this.handleMessageSend(io, socket, data)
       );
 
+      socket.on(SOCKET_EVENTS.MESSAGE_SEEN, (data) =>
+        this.handleMessageSeen(io, socket, data)
+      );
+
       socket.on(SOCKET_EVENTS.GET_PARTICIPANTS, (data, callback) =>
         this.handleGetParticipants(io, socket, data, callback)
       );
@@ -160,6 +164,7 @@ class SocketManager {
         }
       });
       const { hostDisplayName, token, memberLimit, password } = data;
+      const roomName = typeof data.roomName === 'string' ? sanitizeContent(data.roomName, 40).trim() : '';
 
       // Rate limiting: Max 3 creations per minute per IP
       const clientIp = socket.handshake.address || socket.id;
@@ -214,6 +219,11 @@ class SocketManager {
         memberLimit
       );
 
+      if (roomName) {
+        const createdRoom = roomManager.getRoom(creationResult.roomId);
+        if (createdRoom) createdRoom.settings.roomName = roomName;
+      }
+
       // Set password if provided
       if (password && password.trim() !== '') {
         roomManager.setRoomPassword(creationResult.roomId, password);
@@ -245,6 +255,7 @@ class SocketManager {
         hostAccessToken: creationResult.hostAccessToken,
         settings: {
           ...creationResult.settings,
+          roomName: roomName || null,
           hasPassword: !!password
         }
       });
@@ -398,6 +409,7 @@ class SocketManager {
           roomLifespanMinutes: room.settings.roomLifespanMinutes,
           autoDeleteMinutes: room.settings.autoDeleteMinutes,
           maxUsers: room.settings.maxUsers,
+          roomName: room.settings.roomName || null,
           hasPassword: !!room.password
         }
       };
@@ -532,6 +544,7 @@ class SocketManager {
           roomLifespanMinutes: room.settings.roomLifespanMinutes,
           autoDeleteMinutes: room.settings.autoDeleteMinutes,
           maxUsers: room.settings.maxUsers,
+          roomName: room.settings.roomName || null,
           hasPassword: !!room.password
         }
       };
@@ -670,6 +683,26 @@ class SocketManager {
       notifyRoomMessage(roomId, senderUserId);
     } catch (error) {
       console.error('[Socket] Error sending message:', error);
+    }
+  }
+
+  /**
+   * Handle seen receipts (additive, does not touch message delivery)
+   */
+  handleMessageSeen(io, socket, data) {
+    try {
+      const { roomId, messageIds } = data || {};
+      if (!roomId || !Array.isArray(messageIds) || messageIds.length === 0) return;
+      const socketInfo = roomManager.getSocketInfo(socket.id);
+      if (!socketInfo || socketInfo.roomId !== roomId) return;
+      if (!checkRateLimit(socket.id, 20, 2000, 'actions')) return;
+      const ids = messageIds.slice(0, 100).filter(id => typeof id === 'string');
+      const updates = messageManager.markSeen(roomId, socketInfo.userId, ids);
+      updates.forEach(u => {
+        io.to(roomId).emit(SOCKET_EVENTS.MESSAGE_SEEN_UPDATE, u);
+      });
+    } catch (error) {
+      console.error('[Socket] Error handling message-seen:', error);
     }
   }
 
@@ -987,6 +1020,7 @@ class SocketManager {
           roomLifespanMinutes: room.settings.roomLifespanMinutes,
           autoDeleteMinutes: room.settings.autoDeleteMinutes,
           maxUsers: room.settings.maxUsers,
+          roomName: room.settings.roomName || null,
           hasPassword: !!room.password
         },
         reconnected: true

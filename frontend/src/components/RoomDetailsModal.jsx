@@ -1,7 +1,10 @@
 import PropTypes from 'prop-types';
+import InviteShare from './InviteShare';
+import { getAppUrl } from '../config/constants';
 import '../css/ParticipantList.css'; // Reuse overlay/modal styles for consistency
 
 export default function RoomDetailsModal({
+  roomId,
   settings,
   participants,
   onClose
@@ -57,6 +60,7 @@ export default function RoomDetailsModal({
               {settings?.hasPassword ? 'Private' : 'Public'}
             </span>
           </div>
+          {roomId && <InviteShare url={`${getAppUrl()}/join/${roomId}`} roomName={settings?.roomName} />}
         </div>
       </div>
     </div>
@@ -64,6 +68,7 @@ export default function RoomDetailsModal({
 }
 
 RoomDetailsModal.propTypes = {
+  roomId: PropTypes.string,
   settings: PropTypes.object,
   participants: PropTypes.arrayOf(PropTypes.object).isRequired,
   onClose: PropTypes.func.isRequired

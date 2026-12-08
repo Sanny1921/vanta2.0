@@ -247,6 +247,10 @@ export const RoomProvider = ({ children }) => {
     setMessages(prev => [...prev, message]);
   }, []);
 
+  const updateMessageSeen = useCallback((messageId, seenBy) => {
+    setMessages(prev => prev.map(msg => msg.messageId === messageId ? { ...msg, seenBy } : msg));
+  }, []);
+
   const deleteMessage = useCallback((messageId) => {
     setMessages(prev => prev.filter(msg => msg.messageId !== messageId));
   }, []);
@@ -401,6 +405,7 @@ export const RoomProvider = ({ children }) => {
     sendMessage,
     addMessage,
     deleteMessage,
+    updateMessageSeen,
     addUser,
     removeUser,
     updateParticipants,

@@ -175,6 +175,15 @@ export default function ChatArea({
                       minute: '2-digit'
                     })}
                   </span>
+                  {isOwn && (
+                    <span
+                      className={`message-ticks ${msg.seenBy && msg.seenBy.length > 0 ? 'seen' : ''}`}
+                      title={msg.seenBy && msg.seenBy.length > 0 ? 'Seen' : 'Sent'}
+                      aria-label={msg.seenBy && msg.seenBy.length > 0 ? 'Seen' : 'Sent'}
+                    >
+                      {msg.seenBy && msg.seenBy.length > 0 ? '✓✓' : '✓'}
+                    </span>
+                  )}
                   {!isRoomDeleted && onReply && (
                     <button
                       type="button"

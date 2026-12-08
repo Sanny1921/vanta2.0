@@ -4,12 +4,14 @@ import { useUI } from '../context/UIContext';
 import { getAppUrl } from '../config/constants';
 import VoiceCallControls from './VoiceCallControls';
 import ThemeSwitcher from './ThemeSwitcher';
+import { isSoundOn, setSoundOn } from '../services/soundService';
 import '../css/RoomHeader.css';
 
 export default function RoomHeader({
   roomId,
   totalUsers,
   maxUsers,
+  roomName,
   isHost,
   onShowParticipants,
   onShowDetails,
@@ -33,6 +35,12 @@ export default function RoomHeader({
   const dropdownRef = useRef(null);
   const voicePanelRef = useRef(null);
   const { showToast } = useUI();
+  const [soundOn, setSoundOnState] = useState(isSoundOn());
+  const toggleSound = () => {
+    const next = !soundOn;
+    setSoundOn(next);
+    setSoundOnState(next);
+  };
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -66,6 +74,7 @@ export default function RoomHeader({
     <header className="room-header">
       <div className="room-header-left">
         <h1 className="room-title">VANTA</h1>
+        {roomName && <span className="room-name-topic" title={roomName}>{roomName}</span>}
       </div>
 
       <div className="room-header-controls">
@@ -108,6 +117,15 @@ export default function RoomHeader({
             </div>
           )}
         </div>
+
+        <button
+          className="btn-sound-toggle"
+          onClick={toggleSound}
+          aria-label={soundOn ? 'Mute message sound' : 'Unmute message sound'}
+          title={soundOn ? 'Sound on' : 'Sound off'}
+        >
+          {soundOn ? '🔔' : '🔕'}
+        </button>
 
         <ThemeSwitcher />
 

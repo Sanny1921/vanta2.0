@@ -43,7 +43,8 @@ class MessageManager {
       createdAt,
       expiresAt: createdAt + msgExpiryMs,
       isHost,
-      replyTo
+      replyTo,
+      seenBy: []
     };
 
     // Initialize room messages if not exists
@@ -69,6 +70,25 @@ class MessageManager {
     const allMessages = this.messages.get(roomId) || [];
     const now = getCurrentTimestamp();
     return allMessages.filter(msg => msg.expiresAt > now);
+  }
+
+  /**
+   * Record that a user has seen messages. Returns [{messageId, seenBy}] for newly seen ones.
+   */
+  markSeen(roomId, userId, messageIds) {
+    const updates = [];
+    const roomMessages = this.messages.get(roomId) || [];
+    const wanted = new Set(messageIds);
+    roomMessages.forEach(m => {
+      if (wanted.has(m.messageId) && m.senderId !== userId) {
+        if (!m.seenBy) m.seenBy = [];
+        if (!m.seenBy.includes(userId)) {
+          m.seenBy.push(userId);
+          updates.push({ messageId: m.messageId, seenBy: m.seenBy });
+        }
+      }
+    });
+    return updates;
   }
 
   /**

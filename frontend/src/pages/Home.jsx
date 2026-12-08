@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import InviteShare from '../components/InviteShare';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useRoom } from '../context/RoomContext';
 import { useUI } from '../context/UIContext';
@@ -306,6 +307,7 @@ export default function Home() {
   // Create room form
   const [createForm, setCreateForm] = useState({
     hostDisplayName: '',
+    roomName: '',
     token: '',
     memberLimit: '5',
     password: ''
@@ -362,6 +364,7 @@ export default function Home() {
       console.log(`${DIAG_PREFIX} Create request start`);
       const response = await createRoom({
         hostDisplayName: createForm.hostDisplayName,
+        roomName: createForm.roomName.trim() || null,
         token: createForm.token || null,
         memberLimit: parseInt(createForm.memberLimit) || 5,
         password: createForm.password || null
@@ -562,6 +565,8 @@ export default function Home() {
               </div>
             </div>
           )}
+
+          <InviteShare url={createdRoomData.roomUrl} roomName={createdRoomData.settings.roomName} />
 
           <div className="info-grid">
             <div className="info-grid-item">
@@ -1015,6 +1020,18 @@ export default function Home() {
                   autoFocus
                 />
                 <small className="field-help">Displayed to other participants.</small>
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="roomName">Room name / topic (optional)</label>
+                <input
+                  type="text"
+                  id="roomName"
+                  placeholder="e.g. Friday plan"
+                  maxLength={40}
+                  value={createForm.roomName}
+                  onChange={(e) => setCreateForm({ ...createForm, roomName: e.target.value })}
+                />
               </div>
 
               <div className="form-group">

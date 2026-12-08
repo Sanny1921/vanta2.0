@@ -10,6 +10,7 @@ import ParticipantList from '../components/ParticipantList';
 import ChatArea from '../components/ChatArea';
 import MessageInput from '../components/MessageInput';
 import RoomHeader from '../components/RoomHeader';
+import { playMessageSound } from '../services/soundService';
 
 import RoomDetailsModal from '../components/RoomDetailsModal';
 import ManageUsersModal from '../components/ManageUsersModal';
@@ -33,6 +34,7 @@ export default function Room() {
     roomSettings,
     addMessage,
     deleteMessage,
+    updateMessageSeen,
     addUser,
     removeUser,
     updateParticipants,
@@ -59,6 +61,9 @@ export default function Room() {
   const [remoteVoiceStreams, setRemoteVoiceStreams] = useState([]);
   const messagesEndRef = useRef(null);
   const hasSynced = useRef(false);
+  const roomUserIdRef = useRef(null);
+  const unreadRef = useRef(0);
+  const seenSentRef = useRef(new Set());
   const isInVoiceCallRef = useRef(false);
   const isVoiceMutedRef = useRef(false);
   const isListenerOnlyRef = useRef(false);
@@ -67,6 +72,37 @@ export default function Room() {
     const cachedDisplayName = sessionStorage.getItem('vanta_display_name');
     return (!currentRoom && cachedRoomId === roomId && cachedDisplayName);
   });
+
+  useEffect(() => {
+    roomUserIdRef.current = roomUserId;
+  }, [roomUserId]);
+
+  // Seen receipts: tell the server which messages from others this user has on screen
+  useEffect(() => {
+    const sendSeen = () => {
+      if (!currentRoom || !roomUserId || document.hidden) return;
+      const fresh = messages
+        .filter(m => m.messageId && m.type !== 'system' && m.senderId && m.senderId !== roomUserId && !seenSentRef.current.has(m.messageId))
+        .map(m => m.messageId);
+      if (fresh.length === 0) return;
+      fresh.forEach(id => seenSentRef.current.add(id));
+      socketService.markSeen({ roomId: currentRoom, messageIds: fresh });
+    };
+    const onVisible = () => {
+      if (!document.hidden) {
+        unreadRef.current = 0;
+        document.title = 'VANTA';
+        sendSeen();
+      }
+    };
+    sendSeen();
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+    };
+  }, [messages, currentRoom, roomUserId]);
 
   useEffect(() => {
     isInVoiceCallRef.current = isInVoiceCall;
@@ -198,6 +234,17 @@ export default function Room() {
         replyTo: data.replyTo || null
       };
       addMessage(message);
+      if (data.senderId && data.senderId !== roomUserIdRef.current) {
+        playMessageSound();
+        if (document.hidden) {
+          unreadRef.current += 1;
+          document.title = `(${unreadRef.current}) VANTA`;
+        }
+      }
+    });
+
+    socketService.on(SOCKET_EVENTS.MESSAGE_SEEN_UPDATE, (data) => {
+      updateMessageSeen(data.messageId, data.seenBy);
     });
 
     socketService.on(SOCKET_EVENTS.MESSAGE_DELETED, (data) => {
@@ -410,7 +457,7 @@ export default function Room() {
       socketService.off(SOCKET_EVENTS.WEBRTC_ANSWER);
       socketService.off(SOCKET_EVENTS.WEBRTC_ICE_CANDIDATE);
     };
-  }, [addMessage, deleteMessage, addUser, removeUser, updateParticipants, addTypingUser, removeTypingUser, addRecordingUser, removeRecordingUser, clearRoom, navigate, roomUserId, leaveVoiceCall, joinVoiceCall]);
+  }, [addMessage, deleteMessage, updateMessageSeen, addUser, removeUser, updateParticipants, addTypingUser, removeTypingUser, addRecordingUser, removeRecordingUser, clearRoom, navigate, roomUserId, leaveVoiceCall, joinVoiceCall]);
 
   useEffect(() => {
     webRTCService.setOnRemoteVoiceStreamsChange(setRemoteVoiceStreams);
@@ -675,6 +722,7 @@ export default function Room() {
           roomId={roomId || ''}
           totalUsers={totalUsers}
           maxUsers={roomSettings?.maxUsers}
+          roomName={roomSettings?.roomName}
           isHost={isHost}
           onShowParticipants={() => setActiveModal('participants')}
           onShowDetails={() => setActiveModal('details')}
@@ -787,6 +835,7 @@ export default function Room() {
 
         {activeModal === 'details' && (
           <RoomDetailsModal
+            roomId={roomId}
             settings={roomSettings}
             participants={participants}
             onClose={() => setActiveModal(null)}

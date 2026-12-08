@@ -1,0 +1,18 @@
+
+.room-name-topic{margin-left:10px;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:rgba(0,0,0,.06);color:inherit;align-self:center}
+.btn-sound-toggle{background:transparent;border:none;font-size:16px;cursor:pointer;padding:4px 6px;line-height:1}
+.message-ticks{font-size:11px;letter-spacing:-2px;margin-left:6px;opacity:.55}
+.message-ticks.seen{color:#3b82f6;opacity:1}
+.invite-share{display:flex;flex-direction:column;align-items:center;gap:8px;margin:14px 0}
+.invite-qr{border-radius:12px;background:#fff;padding:6px;border:1px solid rgba(0,0,0,.08)}
+.invite-qr-hint{margin:0;font-size:12px;opacity:.65}
+.invite-share-btn{width:100%}
+
+/* Room Details: plain text values instead of pills */
+.participant-list-modal .details-chip,
+.participant-list-modal .details-chip.host,
+.participant-list-modal .details-chip.capacity,
+.participant-list-modal .details-chip.policy,
+.participant-list-modal .details-chip.public,
+.participant-list-modal .details-chip.private{background:none;border:none;box-shadow:none;padding:0;border-radius:0;color:inherit;font-weight:500;font-size:14px;display:inline;text-align:right}
+.participant-list-modal .details-chip svg{display:none}
