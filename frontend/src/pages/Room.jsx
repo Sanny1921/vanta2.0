@@ -63,6 +63,7 @@ export default function Room() {
   const hasSynced = useRef(false);
   const roomUserIdRef = useRef(null);
   const unreadRef = useRef(0);
+  const baseTitleRef = useRef(document.title);
   const seenSentRef = useRef(new Set());
   const isInVoiceCallRef = useRef(false);
   const isVoiceMutedRef = useRef(false);
@@ -91,7 +92,7 @@ export default function Room() {
     const onVisible = () => {
       if (!document.hidden) {
         unreadRef.current = 0;
-        document.title = 'VANTA';
+        document.title = baseTitleRef.current;
         sendSeen();
       }
     };
@@ -238,7 +239,7 @@ export default function Room() {
         playMessageSound();
         if (document.hidden) {
           unreadRef.current += 1;
-          document.title = `(${unreadRef.current}) VANTA`;
+          document.title = `(${unreadRef.current}) ${baseTitleRef.current}`;
         }
       }
     });
