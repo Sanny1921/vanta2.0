@@ -11,6 +11,22 @@ export default function VoicePlayer({ src, duration, messageId, roomId }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const audioRef = useRef(null);
+  const [speed, setSpeed] = useState(() => {
+    const saved = parseFloat(localStorage.getItem('vanta_voice_speed'));
+    return [1, 1.5, 2].includes(saved) ? saved : 1;
+  });
+
+  // Keep the audio element at the chosen playback speed
+  useEffect(() => {
+    if (audioRef.current) audioRef.current.playbackRate = speed;
+  }, [speed, audioUrl, loading]);
+
+  const cycleSpeed = () => {
+    const next = speed === 1 ? 1.5 : speed === 1.5 ? 2 : 1;
+    setSpeed(next);
+    localStorage.setItem('vanta_voice_speed', String(next));
+    if (audioRef.current) audioRef.current.playbackRate = next;
+  };
 
   // Fetch the secure audio file as a Blob and create a local Object URL
   useEffect(() => {
@@ -186,9 +202,20 @@ export default function VoicePlayer({ src, duration, messageId, roomId }) {
         {formatTime(currentTime)} / {formatTime(trackDuration)}
       </div>
 
+      <button
+        type="button"
+        onClick={cycleSpeed}
+        className="voice-speed-btn"
+        aria-label={`Playback speed ${speed}x, tap to change`}
+        title="Playback speed"
+      >
+        {speed}x
+      </button>
+
       <audio
         ref={audioRef}
         src={audioUrl}
+        onPlay={(e) => { e.currentTarget.playbackRate = speed; }}
         onTimeUpdate={handleTimeUpdate}
         onEnded={handleAudioEnded}
       />
