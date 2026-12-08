@@ -120,9 +120,10 @@ router.get('/rooms/:roomId/images/:messageId', (req, res) => {
       return res.status(404).json({ error: 'Image file not found.' });
     }
 
-    // 4. Set secure caching and content-type headers
+    // 4. Photos are chat-only: never cache to disk, never offer a download
     res.setHeader('Content-Type', found.mimeType);
-    res.setHeader('Cache-Control', 'private, max-age=300'); // 5 mins private cache
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
 
     // 5. Stream the file content
     const stream = fs.createReadStream(found.filePath);

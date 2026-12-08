@@ -4,12 +4,22 @@ import '../css/ImageMessage.css';
 
 const BASE_URL = import.meta.env.VITE_API_URL || import.meta.env.VITE_SOCKET_URL || window.location.origin;
 
+// Block the save/open routes a browser offers for an image (long-press on
+// mobile, right-click on desktop, drag out). This is a deterrent, not a
+// guarantee: screenshots and browser devtools cannot be blocked on the web.
+const blockSave = (e) => {
+  e.preventDefault();
+};
+
 export default function ImageMessage({ src, messageId }) {
   const [imageUrl, setImageUrl] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
 
-  // Fetch the secure image file as a Blob and create a local Object URL
+  // Fetch the secure image file as a Blob and create a local Object URL.
+  // The photo only ever exists in memory inside the chat: it is never given
+  // a downloadable URL and no-store caching keeps it out of disk caches.
   useEffect(() => {
     let active = true;
     let objectUrl = null;
@@ -60,6 +70,16 @@ export default function ImageMessage({ src, messageId }) {
     };
   }, [src]);
 
+  // Close the in-chat zoom on Escape
+  useEffect(() => {
+    if (!zoomed) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setZoomed(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [zoomed]);
+
   if (error) {
     return <div className="image-message-error">Photo unavailable</div>;
   }
@@ -73,9 +93,34 @@ export default function ImageMessage({ src, messageId }) {
   }
 
   return (
-    <a href={imageUrl} target="_blank" rel="noopener noreferrer" className="image-message-link">
-      <img src={imageUrl} alt="Photo" className="image-message-img" data-message-id={messageId} />
-    </a>
+    <>
+      <img
+        src={imageUrl}
+        alt="Photo"
+        className="image-message-img"
+        data-message-id={messageId}
+        draggable={false}
+        onContextMenu={blockSave}
+        onDragStart={blockSave}
+        onClick={() => setZoomed(true)}
+      />
+      {zoomed && (
+        <div
+          className="image-message-lightbox"
+          onClick={() => setZoomed(false)}
+          onContextMenu={blockSave}
+        >
+          <img
+            src={imageUrl}
+            alt="Photo"
+            className="image-message-zoomed"
+            draggable={false}
+            onContextMenu={blockSave}
+            onDragStart={blockSave}
+          />
+        </div>
+      )}
+    </>
   );
 }
 

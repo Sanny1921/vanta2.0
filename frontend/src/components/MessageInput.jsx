@@ -903,7 +903,7 @@ export default function MessageInput({
           </button>
 
           <div className="voice-preview-bar image-preview-bar">
-            <img src={imagePreviewUrl} alt="Photo preview" className="image-preview-thumb" />
+            <img src={imagePreviewUrl} alt="Photo preview" className="image-preview-thumb" draggable={false} onContextMenu={(e) => e.preventDefault()} />
             <span className="image-preview-label">{isSendingImage ? 'Sending photo...' : 'Photo ready to send'}</span>
           </div>
 
