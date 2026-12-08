@@ -2,7 +2,8 @@ import express from 'express';
 import fs from 'fs';
 import roomManager from '../managers/RoomManager.js';
 import { generateId } from '../utils/helpers.js';
-import { getRoomVoiceDir, getVoiceFilePath } from '../utils/voiceCleanup.js';
+import { getRoomVoiceDir, getVoiceFilePath, getRoomStorageBytes } from '../utils/voiceCleanup.js';
+import { ROOM_LIMITS } from '../config/constants.js';
 
 const router = express.Router();
 
@@ -46,6 +47,11 @@ router.post('/rooms/:roomId/voice-messages', rawAudioParser, (req, res) => {
     const MAX_SIZE = 1024 * 1024; // 1 MB
     if (req.body.length > MAX_SIZE) {
       return res.status(413).json({ error: 'Upload rejected: Audio file exceeds 1 MB limit.' });
+    }
+
+    // Room storage cap
+    if (getRoomStorageBytes(roomId) + req.body.length > ROOM_LIMITS.maxRoomStorageBytes) {
+      return res.status(413).json({ error: 'This room has reached its storage limit (100 MB).' });
     }
 
     // 5. Detect and restrict mime type

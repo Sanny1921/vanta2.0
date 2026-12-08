@@ -2,12 +2,16 @@ import { validatePassword, sanitizeContent } from '../utils/helpers.js';
 import {
   SOCKET_EVENTS,
   SYSTEM_MESSAGE_TYPES,
-  ROOM_LIFECYCLE
+  ROOM_LIFECYCLE,
+  ROOM_LIMITS
 } from '../config/constants.js';
 import roomManager from './RoomManager.js';
 import messageManager from './MessageManager.js';
 import lifecycleManager from './LifecycleManager.js';
 import { notifyRoomMessage } from '../utils/pushService.js';
+
+// Wrong-password tracking per room: roomId -> { fails: [timestamps], lockedUntil }
+const passwordFailures = new Map();
 
 // In-memory rate limiting map: key -> { messages: [timestamps], actions: [timestamps] }
 const rateLimits = new Map();
@@ -485,9 +489,25 @@ class SocketManager {
 
       // Verify password (skip password check if this is a host/user rejoining)
       const isRejoining = roomUserId && roomManager.getRoomUsers(roomId).some(u => u.roomUserId === roomUserId);
-      if (!isRejoining && room.password && !validatePassword(password, room.password)) {
-        callback({ error: 'PASSWORD_INVALID' });
-        return;
+      if (!isRejoining && room.password) {
+        const now = Date.now();
+        const rec = passwordFailures.get(roomId) || { fails: [], lockedUntil: 0 };
+        if (rec.lockedUntil > now) {
+          callback({ error: 'Too many wrong passwords for this room. Try again in a few minutes.' });
+          return;
+        }
+        if (!validatePassword(password, room.password)) {
+          rec.fails = rec.fails.filter(t => now - t < ROOM_LIMITS.passwordFailureWindowMs);
+          rec.fails.push(now);
+          if (rec.fails.length >= ROOM_LIMITS.passwordMaxFailures) {
+            rec.lockedUntil = now + ROOM_LIMITS.passwordLockoutMs;
+            rec.fails = [];
+          }
+          passwordFailures.set(roomId, rec);
+          callback({ error: 'PASSWORD_INVALID' });
+          return;
+        }
+        passwordFailures.delete(roomId);
       }
 
       // Get room users before joining
@@ -649,6 +669,11 @@ class SocketManager {
       );
 
       console.log(`[Socket] Message in room ${roomId}: ${message.messageId} (Type: ${message.type})`);
+
+      // Per-room message cap: drop the oldest beyond the limit
+      messageManager.trimRoom(roomId, ROOM_LIMITS.maxMessagesPerRoom).forEach(old => {
+        io.to(roomId).emit(SOCKET_EVENTS.MESSAGE_DELETED, { messageId: old.messageId });
+      });
 
       // Broadcast message to room
       io.to(roomId).emit(SOCKET_EVENTS.MESSAGE_RECEIVED, {

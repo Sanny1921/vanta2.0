@@ -96,6 +96,20 @@ class MessageManager {
   }
 
   /**
+   * Keep at most `max` messages in a room; drops the oldest. Returns removed messages.
+   */
+  trimRoom(roomId, max) {
+    const roomMessages = this.messages.get(roomId);
+    if (!roomMessages || roomMessages.length <= max) return [];
+    const removed = roomMessages.splice(0, roomMessages.length - max);
+    removed.forEach(msg => {
+      if (msg.type === 'voice') deleteVoiceFile(roomId, msg.messageId);
+      else if (msg.type === 'image') deleteImageFile(roomId, msg.messageId);
+    });
+    return removed;
+  }
+
+  /**
    * Delete a specific message
    */
   deleteMessage(roomId, messageId) {

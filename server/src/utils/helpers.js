@@ -37,8 +37,19 @@ export const generateRoomUrl = (roomId, baseUrl = process.env.CLIENT_URL || proc
 /**
  * Validate password
  */
+export const hashPassword = (password) => {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(String(password), salt, 32).toString('hex');
+  return `scrypt$${salt}$${hash}`;
+};
+
 export const validatePassword = (inputPassword, storedPassword) => {
-  return inputPassword === storedPassword;
+  if (typeof inputPassword !== 'string' || typeof storedPassword !== 'string') return false;
+  const parts = storedPassword.split('$');
+  if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
+  const expected = Buffer.from(parts[2], 'hex');
+  const actual = crypto.scryptSync(inputPassword, parts[1], 32);
+  return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
 };
 
 /**

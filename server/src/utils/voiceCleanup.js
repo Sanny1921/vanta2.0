@@ -21,6 +21,21 @@ export const getRoomVoiceDir = (roomId) => {
 };
 
 /**
+ * Total bytes of media currently stored for a room
+ */
+export const getRoomStorageBytes = (roomId) => {
+  try {
+    const dir = getRoomVoiceDir(roomId);
+    if (!fs.existsSync(dir)) return 0;
+    return fs.readdirSync(dir).reduce((sum, f) => {
+      try { return sum + fs.statSync(path.join(dir, f)).size; } catch (e) { return sum; }
+    }, 0);
+  } catch (e) {
+    return 0;
+  }
+};
+
+/**
  * Get the path to a specific voice message file
  */
 export const getVoiceFilePath = (roomId, messageId) => {

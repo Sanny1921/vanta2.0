@@ -1,5 +1,5 @@
-import { generateId, generateRoomUrl, getCurrentTimestamp } from '../utils/helpers.js';
-import { DEFAULT_ROOM_SETTINGS, ALLOWED_LIFESPAN_MINUTES, ALLOWED_AUTO_DELETE_MINUTES } from '../config/constants.js';
+import { generateId, generateRoomUrl, getCurrentTimestamp, hashPassword } from '../utils/helpers.js';
+import { DEFAULT_ROOM_SETTINGS, ALLOWED_LIFESPAN_MINUTES, ALLOWED_AUTO_DELETE_MINUTES, ROOM_LIMITS } from '../config/constants.js';
 
 class RoomManager {
   constructor() {
@@ -24,8 +24,8 @@ class RoomManager {
     const settings = { ...DEFAULT_ROOM_SETTINGS };
 
     const limitVal = parseInt(memberLimit);
-    if (!isNaN(limitVal) && limitVal >= 2 && limitVal <= 1000) {
-      settings.maxUsers = limitVal;
+    if (!isNaN(limitVal) && limitVal >= 2) {
+      settings.maxUsers = Math.min(limitVal, ROOM_LIMITS.maxMembers);
     }
 
     const lifespan = parseInt(options.roomLifespanMinutes);
@@ -94,7 +94,7 @@ class RoomManager {
   setRoomPassword(roomId, password) {
     const room = this.rooms.get(roomId);
     if (room) {
-      room.password = password;
+      room.password = password ? hashPassword(password) : null;
       room.settings.hasPassword = !!password;
       return true;
     }

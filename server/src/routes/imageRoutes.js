@@ -2,7 +2,8 @@ import express from 'express';
 import fs from 'fs';
 import roomManager from '../managers/RoomManager.js';
 import { generateId } from '../utils/helpers.js';
-import { getRoomVoiceDir } from '../utils/voiceCleanup.js';
+import { getRoomVoiceDir, getRoomStorageBytes } from '../utils/voiceCleanup.js';
+import { ROOM_LIMITS } from '../config/constants.js';
 import {
   IMAGE_MIME_TYPES,
   getImageExtension,
@@ -53,6 +54,11 @@ router.post('/rooms/:roomId/images', rawImageParser, (req, res) => {
     // 4. Validate size limit (2MB double-check)
     if (req.body.length > MAX_SIZE) {
       return res.status(413).json({ error: 'Upload rejected: Image exceeds 2 MB limit.' });
+    }
+
+    // Room storage cap
+    if (getRoomStorageBytes(roomId) + req.body.length > ROOM_LIMITS.maxRoomStorageBytes) {
+      return res.status(413).json({ error: 'This room has reached its storage limit (100 MB).' });
     }
 
     // 5. Detect and restrict mime type (JPEG, PNG, WebP, GIF only)

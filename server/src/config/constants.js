@@ -11,6 +11,16 @@ export const DEFAULT_ROOM_SETTINGS = {
 export const ALLOWED_LIFESPAN_MINUTES = [15, 30, 60, 120, 240, 720];
 export const ALLOWED_AUTO_DELETE_MINUTES = [0, 1, 5, 15]; // 0 = off (kept until room ends)
 
+// Abuse caps (approved by owner)
+export const ROOM_LIMITS = {
+  maxMembers: 100,
+  maxMessagesPerRoom: 500,
+  maxRoomStorageBytes: 100 * 1024 * 1024, // 100 MB of photos/voice per room
+  passwordMaxFailures: 10,                // wrong tries per room...
+  passwordFailureWindowMs: 10 * 60 * 1000, // ...within this window
+  passwordLockoutMs: 5 * 60 * 1000        // locks new password joins for this long
+};
+
 /**
  * Room lifecycle timings (in milliseconds)
  */

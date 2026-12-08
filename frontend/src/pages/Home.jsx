@@ -473,7 +473,7 @@ export default function Home() {
     },
     {
       question: "Can I choose how long messages and rooms last?",
-      answer: "Yes, everything is free. When creating a room you choose the member limit, how long messages stay (1, 5 or 15 minutes, or until the room ends) and how long the room lasts (15 minutes up to 12 hours)."
+      answer: "Yes, everything is free. When creating a room you choose the member limit (up to 100), how long messages stay (1, 5 or 15 minutes, or until the room ends) and how long the room lasts (15 minutes up to 12 hours)."
     },
     {
       question: "Can I password protect a room?",
@@ -1037,7 +1037,6 @@ export default function Home() {
                   <option value="25">25 members</option>
                   <option value="50">50 members</option>
                   <option value="100">100 members</option>
-                  <option value="1000">No Limit</option>
                 </select>
                 <small className="field-help">Maximum number of participants allowed in this room.</small>
               </div>
