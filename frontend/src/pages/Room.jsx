@@ -4,6 +4,7 @@ import { useRoom } from '../context/RoomContext';
 import { useUI } from '../context/UIContext';
 import socketService from '../services/socketService';
 import webRTCService from '../services/WebRTCService';
+import { setupRoomPush } from '../services/pushService';
 import { SOCKET_EVENTS, SYSTEM_MESSAGE_TYPES } from '../config/constants';
 import ParticipantList from '../components/ParticipantList';
 import ChatArea from '../components/ChatArea';
@@ -102,6 +103,13 @@ export default function Room() {
     sessionStorage.removeItem('vanta_voice_listener_only');
     sessionStorage.removeItem('vanta_voice_muted');
   }, []);
+
+  // Subscribe this device to the room's push notifications (generic text only)
+  useEffect(() => {
+    if (currentRoom) {
+      setupRoomPush(currentRoom);
+    }
+  }, [currentRoom]);
 
   const joinVoiceCall = useCallback(async ({ restore = false } = {}) => {
     if (!currentRoom || !roomUserId || isJoiningVoiceCall) return;

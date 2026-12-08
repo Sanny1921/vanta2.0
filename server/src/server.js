@@ -6,6 +6,7 @@ import socketManager from './managers/SocketManager.js';
 import lifecycleManager from './managers/LifecycleManager.js';
 import voiceRoutes from './routes/voiceRoutes.js';
 import imageRoutes from './routes/imageRoutes.js';
+import pushRoutes from './routes/pushRoutes.js';
 import { clearAllVoiceFiles } from './utils/voiceCleanup.js';
 
 const PORT = process.env.PORT || 3001;
@@ -29,6 +30,9 @@ app.use('/api', voiceRoutes);
 
 // Mount photo message API routes
 app.use('/api', imageRoutes);
+
+// Mount web push API routes
+app.use('/api', pushRoutes);
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {

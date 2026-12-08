@@ -295,6 +295,11 @@ export default function MessageInput({
   const [imagePreviewUrl, setImagePreviewUrl] = useState(null);
   const [isSendingImage, setIsSendingImage] = useState(false);
 
+  // In-chat camera states
+  const [showCamera, setShowCamera] = useState(false);
+  const cameraStreamRef = useRef(null);
+  const cameraVideoRef = useRef(null);
+
   // Close emoji picker when clicking outside of it
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -327,6 +332,10 @@ export default function MessageInput({
       }
       if (imagePreviewUrl) {
         URL.revokeObjectURL(imagePreviewUrl);
+      }
+      if (cameraStreamRef.current) {
+        cameraStreamRef.current.getTracks().forEach((track) => track.stop());
+        cameraStreamRef.current = null;
       }
     };
   }, [audioUrl, imagePreviewUrl]);
@@ -596,6 +605,71 @@ export default function MessageInput({
     setTimeout(() => {
       inputRef.current?.focus();
     }, 0);
+  };
+
+  // In-chat camera: capture goes straight into the send pipeline, so a
+  // photo taken here never touches the native camera app or the gallery.
+  const openCamera = async () => {
+    if (disabled) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showToast('Camera is not available in this browser.', 'error');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' },
+        audio: false
+      });
+      cameraStreamRef.current = stream;
+      setShowCamera(true);
+      setTimeout(() => {
+        if (cameraVideoRef.current) {
+          cameraVideoRef.current.srcObject = stream;
+        }
+      }, 50);
+    } catch (err) {
+      console.error('[MessageInput] Camera error:', err);
+      showToast('Could not access camera. Please allow camera permission.', 'error');
+    }
+  };
+
+  const closeCamera = () => {
+    if (cameraStreamRef.current) {
+      cameraStreamRef.current.getTracks().forEach((track) => track.stop());
+      cameraStreamRef.current = null;
+    }
+    setShowCamera(false);
+  };
+
+  const capturePhoto = () => {
+    const video = cameraVideoRef.current;
+    if (!video || !video.videoWidth) return;
+
+    const MAX_DIM = 1600;
+    let width = video.videoWidth;
+    let height = video.videoHeight;
+    if (width > MAX_DIM || height > MAX_DIM) {
+      const scale = MAX_DIM / Math.max(width, height);
+      width = Math.max(1, Math.round(width * scale));
+      height = Math.max(1, Math.round(height * scale));
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    canvas.getContext('2d').drawImage(video, 0, 0, width, height);
+    canvas.toBlob(
+      (blob) => {
+        if (blob) {
+          setImageBlob(blob);
+          setImagePreviewUrl(URL.createObjectURL(blob));
+        } else {
+          showToast('Could not capture photo. Try again.', 'error');
+        }
+        closeCamera();
+      },
+      'image/jpeg',
+      0.9
+    );
   };
 
   const handleAttachment = () => {
@@ -932,6 +1006,16 @@ export default function MessageInput({
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" /></svg>
           </button>
+          <button
+            type="button"
+            className="btn-camera"
+            onClick={openCamera}
+            onMouseDown={(e) => e.preventDefault()}
+            disabled={disabled}
+            title="Take a photo (stays in chat, not saved to gallery)"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" /><circle cx="12" cy="13" r="4" /></svg>
+          </button>
           <input
             ref={inputRef}
             type="text"
@@ -974,6 +1058,22 @@ export default function MessageInput({
             </button>
           )}
         </form>
+      )}
+
+      {showCamera && (
+        <div className="camera-modal" onClick={closeCamera}>
+          <div className="camera-modal-content" onClick={(e) => e.stopPropagation()}>
+            <video ref={cameraVideoRef} autoPlay playsInline muted className="camera-preview" />
+            <div className="camera-controls">
+              <button type="button" className="btn-camera-cancel" onClick={closeCamera}>
+                Cancel
+              </button>
+              <button type="button" className="btn-camera-capture" onClick={capturePhoto} title="Take photo">
+                <span className="camera-capture-dot" />
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       <input

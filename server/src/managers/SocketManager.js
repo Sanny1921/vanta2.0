@@ -8,6 +8,7 @@ import roomManager from './RoomManager.js';
 import messageManager from './MessageManager.js';
 import lifecycleManager from './LifecycleManager.js';
 import tokenManager from './TokenManager.js';
+import { notifyRoomMessage } from '../utils/pushService.js';
 
 // In-memory rate limiting map: key -> { messages: [timestamps], actions: [timestamps] }
 const rateLimits = new Map();
@@ -664,6 +665,9 @@ class SocketManager {
         isHost: message.isHost,
         replyTo: message.replyTo
       });
+
+      // Notify members who subscribed to push (generic text, no content)
+      notifyRoomMessage(roomId, senderUserId);
     } catch (error) {
       console.error('[Socket] Error sending message:', error);
     }

@@ -2,6 +2,7 @@ import { ROOM_LIFECYCLE, SOCKET_EVENTS, SYSTEM_MESSAGE_TYPES } from '../config/c
 import roomManager from './RoomManager.js';
 import messageManager from './MessageManager.js';
 import { deleteRoomVoiceDir } from '../utils/voiceCleanup.js';
+import { clearRoomSubscriptions } from '../utils/pushService.js';
 
 class LifecycleManager {
   constructor() {
@@ -108,6 +109,7 @@ class LifecycleManager {
     
     // Purge all voice messages associated with the room
     deleteRoomVoiceDir(roomId);
+    clearRoomSubscriptions(roomId);
 
     // Stop monitoring
     this.stopMonitoringRoom(roomId);
@@ -150,6 +152,7 @@ class LifecycleManager {
         
         // Purge all voice messages associated with the room
         deleteRoomVoiceDir(roomId);
+    clearRoomSubscriptions(roomId);
         
         this.stopMonitoringRoom(roomId);
 
