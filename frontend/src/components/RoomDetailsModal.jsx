@@ -13,8 +13,10 @@ export default function RoomDetailsModal({
   const hostName = host ? host.displayName : 'Unknown';
 
   // Format message policy
-  const autoDeleteMins = settings?.autoDeleteMinutes || 1;
-  const policyText = `${autoDeleteMins} min${autoDeleteMins > 1 ? 's' : ''}`;
+  const autoDeleteMins = settings?.autoDeleteMinutes ?? 1;
+  const policyText = autoDeleteMins === 0
+    ? 'Messages stay until the room ends'
+    : `Delete after ${autoDeleteMins} min${autoDeleteMins > 1 ? 's' : ''}`;
 
   return (
     <div className="participant-list-overlay" onClick={onClose}>
@@ -45,7 +47,7 @@ export default function RoomDetailsModal({
             <span className="details-label">Retention Policy</span>
             <span className="details-chip policy">
               <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-              Delete after {policyText}
+              {policyText}
             </span>
           </div>
 

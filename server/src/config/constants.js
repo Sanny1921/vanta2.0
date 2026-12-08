@@ -7,6 +7,10 @@ export const DEFAULT_ROOM_SETTINGS = {
   maxUsers: 15
 };
 
+// Host-selectable values at room creation (all free)
+export const ALLOWED_LIFESPAN_MINUTES = [15, 30, 60, 120, 240, 720];
+export const ALLOWED_AUTO_DELETE_MINUTES = [0, 1, 5, 15]; // 0 = off (kept until room ends)
+
 /**
  * Room lifecycle timings (in milliseconds)
  */

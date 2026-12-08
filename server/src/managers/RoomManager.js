@@ -1,6 +1,5 @@
 import { generateId, generateRoomUrl, getCurrentTimestamp } from '../utils/helpers.js';
-import { DEFAULT_ROOM_SETTINGS } from '../config/constants.js';
-import tokenManager from './TokenManager.js';
+import { DEFAULT_ROOM_SETTINGS, ALLOWED_LIFESPAN_MINUTES, ALLOWED_AUTO_DELETE_MINUTES } from '../config/constants.js';
 
 class RoomManager {
   constructor() {
@@ -17,37 +16,27 @@ class RoomManager {
   /**
    * Create a new room
    */
-  createRoom(hostId, hostDisplayName, token = null, memberLimit = null) {
+  createRoom(hostId, hostDisplayName, token = null, memberLimit = null, options = {}) {
     const roomId = generateId('ROOM');
     const createdAt = getCurrentTimestamp();
 
-    // Validate token and get perks
-    let settings;
-    if (token) {
-      const tokenValidation = tokenManager.validateToken(token);
-      if (tokenValidation.valid) {
-        settings = {
-          ...tokenValidation.perks
-        };
-      } else {
-        settings = { ...DEFAULT_ROOM_SETTINGS };
-      }
-    } else {
-      settings = { ...DEFAULT_ROOM_SETTINGS };
+    // Everything is free: the host picks the settings (no tokens / tiers)
+    const settings = { ...DEFAULT_ROOM_SETTINGS };
+
+    const limitVal = parseInt(memberLimit);
+    if (!isNaN(limitVal) && limitVal >= 2 && limitVal <= 1000) {
+      settings.maxUsers = limitVal;
     }
 
-    // Use the memberLimit if provided
-    if (memberLimit) {
-      const limitVal = parseInt(memberLimit);
-      if (!isNaN(limitVal) && limitVal >= 2 && limitVal <= 1000) {
-        if (token) {
-          // If a token is provided, clamp by the token's maximum allowed capacity
-          settings.maxUsers = Math.min(limitVal, settings.maxUsers);
-        } else {
-          // If no token is provided, respect the user's limit (up to the free tier limit of 15)
-          settings.maxUsers = Math.min(limitVal, 15);
-        }
-      }
+    const lifespan = parseInt(options.roomLifespanMinutes);
+    if (ALLOWED_LIFESPAN_MINUTES.includes(lifespan)) {
+      settings.roomLifespanMinutes = lifespan;
+    }
+
+    // 0 = messages are kept until the room ends
+    const autoDelete = parseInt(options.autoDeleteMinutes);
+    if (ALLOWED_AUTO_DELETE_MINUTES.includes(autoDelete)) {
+      settings.autoDeleteMinutes = autoDelete;
     }
 
     // Track password status in settings for client consumption

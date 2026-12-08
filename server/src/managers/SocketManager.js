@@ -7,7 +7,6 @@ import {
 import roomManager from './RoomManager.js';
 import messageManager from './MessageManager.js';
 import lifecycleManager from './LifecycleManager.js';
-import tokenManager from './TokenManager.js';
 import { notifyRoomMessage } from '../utils/pushService.js';
 
 // In-memory rate limiting map: key -> { messages: [timestamps], actions: [timestamps] }
@@ -163,7 +162,7 @@ class SocketManager {
           token: data?.token ? '[present]' : null
         }
       });
-      const { hostDisplayName, token, memberLimit, password } = data;
+      const { hostDisplayName, memberLimit, password } = data;
       const roomName = typeof data.roomName === 'string' ? sanitizeContent(data.roomName, 40).trim() : '';
 
       // Rate limiting: Max 3 creations per minute per IP
@@ -195,28 +194,16 @@ class SocketManager {
         return;
       }
 
-      // Validate token requirement for member limits > 15
-      const memberLimitNum = parseInt(memberLimit) || 15;
-      if (memberLimitNum > 15) {
-        if (!token || token.trim() === '') {
-          callback({ error: 'TOKEN_REQUIRED' });
-          return;
-        }
-
-        // Validate token
-        const tokenValidation = tokenManager.validateToken(token, false);
-        if (!tokenValidation.valid) {
-          callback({ error: 'INVALID_TOKEN' });
-          return;
-        }
-      }
-
       // Create room
       creationResult = roomManager.createRoom(
         socket.id,
         cleanName,
-        token,
-        memberLimit
+        null,
+        memberLimit,
+        {
+          autoDeleteMinutes: data.autoDeleteMinutes,
+          roomLifespanMinutes: data.roomLifespanMinutes
+        }
       );
 
       if (roomName) {

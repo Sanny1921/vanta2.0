@@ -308,14 +308,11 @@ export default function Home() {
   const [createForm, setCreateForm] = useState({
     hostDisplayName: '',
     roomName: '',
-    token: '',
     memberLimit: '5',
+    autoDeleteMinutes: '5',
+    roomLifespanMinutes: '30',
     password: ''
   });
-
-  // Check if token is required based on member limit
-  const memberLimitNum = parseInt(createForm.memberLimit);
-  const tokenRequired = memberLimitNum > 15;
 
   // Join room form
   const [joinForm, setJoinForm] = useState({
@@ -346,26 +343,19 @@ export default function Home() {
         ...createForm,
         password: createForm.password ? '[present]' : null
       },
-      tokenRequired,
       socketConnected: socketService.socket?.connected || false,
       socketId: socketService.socket?.id || null
     });
     setLoading(true);
     setError(null);
 
-    // Validate token requirement
-    if (tokenRequired && !createForm.token.trim()) {
-      setError('Token required for member limits above 5');
-      setLoading(false);
-      return;
-    }
-
     try {
       console.log(`${DIAG_PREFIX} Create request start`);
       const response = await createRoom({
         hostDisplayName: createForm.hostDisplayName,
         roomName: createForm.roomName.trim() || null,
-        token: createForm.token || null,
+        autoDeleteMinutes: parseInt(createForm.autoDeleteMinutes),
+        roomLifespanMinutes: parseInt(createForm.roomLifespanMinutes),
         memberLimit: parseInt(createForm.memberLimit) || 5,
         password: createForm.password || null
       });
@@ -482,8 +472,8 @@ export default function Home() {
       answer: "No. Messages automatically self-destruct after the room's message retention timer (e.g. 5 minutes) expires. They are stored only in volatile memory on the server and are never persisted to any database."
     },
     {
-      question: "What are tokens?",
-      answer: "Tokens are optional premium keys that unlock enhanced room capabilities, such as longer room lifespans (up to 2 hours), larger participant limits (up to 100 members), and customizable message retention times."
+      question: "Can I choose how long messages and rooms last?",
+      answer: "Yes, everything is free. When creating a room you choose the member limit, how long messages stay (1, 5 or 15 minutes, or until the room ends) and how long the room lasts (15 minutes up to 12 hours)."
     },
     {
       question: "Can I password protect a room?",
@@ -575,7 +565,7 @@ export default function Home() {
             </div>
             <div className="info-grid-item">
               <span className="info-label">Retention</span>
-              <span className="info-value">{createdRoomData.settings.autoDeleteMinutes} mins</span>
+              <span className="info-value">{createdRoomData.settings.autoDeleteMinutes === 0 ? 'Until room ends' : `${createdRoomData.settings.autoDeleteMinutes} mins`}</span>
             </div>
             <div className="info-grid-item">
               <span className="info-label">Max Users</span>
@@ -1049,9 +1039,6 @@ export default function Home() {
                   <option value="100">100 members</option>
                   <option value="1000">No Limit</option>
                 </select>
-                {tokenRequired && (
-                  <small style={{ color: '#ff6b6b' }}>Token required for limits above 15</small>
-                )}
                 <small className="field-help">Maximum number of participants allowed in this room.</small>
               </div>
 
@@ -1068,24 +1055,33 @@ export default function Home() {
               </div>
 
               <div className="form-group">
-                <label htmlFor="token">
-                  Premium Token {tokenRequired && <span style={{ color: '#ff6b6b' }}>*</span>}
-                  {!tokenRequired && <span style={{ color: '#999' }}>(Optional)</span>}
-                </label>
-                <input
-                  type="text"
-                  id="token"
-                  placeholder={tokenRequired ? "Enter valid token for this limit" : "Enter token for perks"}
-                  value={createForm.token}
-                  onChange={(e) => setCreateForm({ ...createForm, token: e.target.value })}
-                  required={tokenRequired}
-                  style={tokenRequired ? { borderColor: '#ff6b6b' } : {}}
-                />
-                <small className="field-help">
-                  {tokenRequired
-                    ? "Required: Token unlocks member limits above 5. Example: PREMIUM-001-XYZ"
-                    : "Optional: Example tokens: PREMIUM-001-XYZ, EXTENDED-002-ABC, STANDARD-003-DEF"}
-                </small>
+                <label htmlFor="autoDeleteMinutes">Delete messages after</label>
+                <select
+                  id="autoDeleteMinutes"
+                  value={createForm.autoDeleteMinutes}
+                  onChange={(e) => setCreateForm({ ...createForm, autoDeleteMinutes: e.target.value })}
+                >
+                  <option value="1">1 minute</option>
+                  <option value="5">5 minutes</option>
+                  <option value="15">15 minutes</option>
+                  <option value="0">Off (keep until room ends)</option>
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="roomLifespanMinutes">Room lasts for</label>
+                <select
+                  id="roomLifespanMinutes"
+                  value={createForm.roomLifespanMinutes}
+                  onChange={(e) => setCreateForm({ ...createForm, roomLifespanMinutes: e.target.value })}
+                >
+                  <option value="15">15 minutes</option>
+                  <option value="30">30 minutes</option>
+                  <option value="60">1 hour</option>
+                  <option value="120">2 hours</option>
+                  <option value="240">4 hours</option>
+                  <option value="720">12 hours</option>
+                </select>
               </div>
 
               <button type="submit" className="btn-primary" disabled={loading}>

@@ -25,7 +25,11 @@ class MessageManager {
 
     // Determine type-specific expiry duration
     let msgExpiryMs;
-    if (type === 'voice' || type === 'image') {
+    const KEEP_UNTIL_ROOM_ENDS_MS = 12 * 60 * 60 * 1000; // longest room lifespan
+    if (expiresAtMs === 0) {
+      // Host turned auto-delete off: messages stay until the room ends
+      msgExpiryMs = KEEP_UNTIL_ROOM_ENDS_MS;
+    } else if (type === 'voice' || type === 'image') {
       msgExpiryMs = 300 * 1000; // 5 minutes for media messages
     } else {
       msgExpiryMs = expiresAtMs || (60 * 1000); // Respect room settings or default to 60s for text
