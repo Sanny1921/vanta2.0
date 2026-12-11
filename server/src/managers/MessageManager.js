@@ -48,6 +48,7 @@ class MessageManager {
       expiresAt: createdAt + msgExpiryMs,
       isHost,
       replyTo,
+      reactions: [],
       seenBy: []
     };
 
@@ -93,6 +94,35 @@ class MessageManager {
       }
     });
     return updates;
+  }
+
+  /**
+   * Toggle one emoji reaction by one user on one message.
+   * Returns the message's reaction list, or null when the message is gone.
+   */
+  toggleReaction(roomId, messageId, userId, emoji) {
+    const roomMessages = this.messages.get(roomId) || [];
+    const message = roomMessages.find(m => m.messageId === messageId);
+    if (!message) return null;
+
+    if (!Array.isArray(message.reactions)) message.reactions = [];
+    let entry = message.reactions.find(r => r.emoji === emoji);
+    if (!entry) {
+      if (message.reactions.length >= 6) return message.reactions;
+      entry = { emoji, userIds: [] };
+      message.reactions.push(entry);
+    }
+
+    const at = entry.userIds.indexOf(userId);
+    if (at === -1) {
+      if (entry.userIds.length >= 50) return message.reactions;
+      entry.userIds.push(userId);
+    } else {
+      entry.userIds.splice(at, 1);
+    }
+
+    message.reactions = message.reactions.filter(r => r.userIds.length > 0);
+    return message.reactions;
   }
 
   /**

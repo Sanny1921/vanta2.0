@@ -35,6 +35,8 @@ export default function Room() {
     addMessage,
     deleteMessage,
     updateMessageSeen,
+    updateMessageReactions,
+    resyncRoom,
     addUser,
     removeUser,
     updateParticipants,
@@ -93,6 +95,7 @@ export default function Room() {
       if (!document.hidden) {
         unreadRef.current = 0;
         document.title = baseTitleRef.current;
+        resyncRoom();
         sendSeen();
       }
     };
@@ -103,7 +106,7 @@ export default function Room() {
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onVisible);
     };
-  }, [messages, currentRoom, roomUserId]);
+  }, [messages, currentRoom, roomUserId, resyncRoom]);
 
   useEffect(() => {
     isInVoiceCallRef.current = isInVoiceCall;
@@ -232,7 +235,8 @@ export default function Room() {
         type: data.type || 'user',
         mediaUrl: data.mediaUrl || null,
         duration: data.duration || null,
-        replyTo: data.replyTo || null
+        replyTo: data.replyTo || null,
+        reactions: data.reactions || []
       };
       addMessage(message);
       if (data.senderId && data.senderId !== roomUserIdRef.current) {
@@ -246,6 +250,10 @@ export default function Room() {
 
     socketService.on(SOCKET_EVENTS.MESSAGE_SEEN_UPDATE, (data) => {
       updateMessageSeen(data.messageId, data.seenBy);
+    });
+
+    socketService.on(SOCKET_EVENTS.MESSAGE_REACTION_UPDATE, (data) => {
+      updateMessageReactions(data.messageId, data.reactions || []);
     });
 
     socketService.on(SOCKET_EVENTS.MESSAGE_DELETED, (data) => {
@@ -436,6 +444,8 @@ export default function Room() {
     return () => {
       socketService.off(SOCKET_EVENTS.MESSAGE_RECEIVED);
       socketService.off(SOCKET_EVENTS.MESSAGE_DELETED);
+      socketService.off(SOCKET_EVENTS.MESSAGE_SEEN_UPDATE);
+      socketService.off(SOCKET_EVENTS.MESSAGE_REACTION_UPDATE);
       socketService.off(SOCKET_EVENTS.USER_JOINED);
       socketService.off(SOCKET_EVENTS.USER_LEFT);
       socketService.off(SOCKET_EVENTS.ROOM_USERS_UPDATED);
@@ -458,7 +468,7 @@ export default function Room() {
       socketService.off(SOCKET_EVENTS.WEBRTC_ANSWER);
       socketService.off(SOCKET_EVENTS.WEBRTC_ICE_CANDIDATE);
     };
-  }, [addMessage, deleteMessage, updateMessageSeen, addUser, removeUser, updateParticipants, addTypingUser, removeTypingUser, addRecordingUser, removeRecordingUser, clearRoom, navigate, roomUserId, leaveVoiceCall, joinVoiceCall]);
+  }, [addMessage, deleteMessage, updateMessageSeen, updateMessageReactions, addUser, removeUser, updateParticipants, addTypingUser, removeTypingUser, addRecordingUser, removeRecordingUser, clearRoom, navigate, roomUserId, leaveVoiceCall, joinVoiceCall]);
 
   useEffect(() => {
     webRTCService.setOnRemoteVoiceStreamsChange(setRemoteVoiceStreams);

@@ -37,54 +37,80 @@ export const RoomProvider = ({ children }) => {
     socketService.connect();
   }, []);
 
+  const applySnapshot = useCallback((response) => {
+    if (response.error) {
+      console.error('[RoomContext] Snapshot failed:', response.error);
+      // Only a dead room clears the session. A lost member record is recoverable.
+      if (['ROOM_NOT_FOUND', 'ROOM_EXPIRED'].includes(response.error)) {
+        setCurrentRoom(null);
+        setRoomUserId(null);
+        setDisplayName('');
+        setIsHost(false);
+        setParticipants([]);
+        setMessages([]);
+        setTotalUsers(0);
+        setRoomSettings(null);
+      }
+      return;
+    }
+
+    console.log('[RoomContext] Restoring state for room:', response.roomId);
+    setCurrentRoom(response.roomId);
+    setRoomUserId(response.roomUserId);
+    setDisplayName(response.displayName || sessionStorage.getItem('vanta_display_name') || '');
+    setIsHost(response.isHost || false);
+    setRoomSettings(response.settings || null);
+
+    if (response.participants) {
+      const uniqueParticipants = deduplicateParticipants(response.participants);
+      setParticipants(uniqueParticipants);
+      setTotalUsers(uniqueParticipants.length);
+    } else {
+      setTotalUsers(response.totalUsers || 0);
+    }
+
+    if (response.messages) {
+      setMessages(response.messages.map(msg => ({
+        ...msg,
+        type: msg.type || 'user'
+      })));
+    }
+  }, []);
+
   // Listen for mid-session Socket.IO auto-reconnects
   useEffect(() => {
-    const handleAutoReconnect = (response) => {
-      if (response.error) {
-        console.error('[RoomContext] Auto-reconnect failed:', response.error);
-        // If room is gone, clear local state
-        if (['ROOM_NOT_FOUND', 'ROOM_EXPIRED', 'NOT_A_MEMBER'].includes(response.error)) {
-          setCurrentRoom(null);
-          setRoomUserId(null);
-          setDisplayName('');
-          setIsHost(false);
-          setParticipants([]);
-          setMessages([]);
-          setTotalUsers(0);
-          setRoomSettings(null);
-        }
-        return;
-      }
-
-      // Restore room state silently
-      console.log('[RoomContext] Auto-reconnect restoring state for room:', response.roomId);
-      setCurrentRoom(response.roomId);
-      setRoomUserId(response.roomUserId);
-      setDisplayName(response.displayName || sessionStorage.getItem('vanta_display_name') || '');
-      setIsHost(response.isHost || false);
-      setRoomSettings(response.settings || null);
-
-      if (response.participants) {
-        const uniqueParticipants = deduplicateParticipants(response.participants);
-        setParticipants(uniqueParticipants);
-        setTotalUsers(uniqueParticipants.length);
-      } else {
-        setTotalUsers(response.totalUsers || 0);
-      }
-      if (response.messages) {
-        const historicalMessages = response.messages.map(msg => ({
-          ...msg,
-          type: msg.type || 'user'
-        }));
-        setMessages(historicalMessages);
-      }
-    };
-
-    socketService.onReconnect(handleAutoReconnect);
+    socketService.onReconnect(applySnapshot);
 
     return () => {
       socketService.offReconnect();
     };
+  }, [applySnapshot]);
+
+  // Ask the server for a fresh snapshot (used when a suspended tab comes back)
+  const resyncRoom = useCallback(() => {
+    const roomId = currentRoom || sessionStorage.getItem('vanta_room_id');
+    const roomUserId = sessionStorage.getItem('vanta_room_user_id');
+    if (!roomId || !roomUserId) return;
+
+    socketService.reconnectRoom({
+      roomId,
+      roomUserId,
+      displayName: sessionStorage.getItem('vanta_display_name') || '',
+      hostAccessToken: sessionStorage.getItem('vanta_host_access_token')
+    }, applySnapshot);
+  }, [currentRoom, applySnapshot]);
+
+  // Drop messages whose timer ran out while the tab was asleep, so the screen
+  // always shows what the server still has.
+  useEffect(() => {
+    const sweep = setInterval(() => {
+      const now = Date.now();
+      setMessages(prev => {
+        const next = prev.filter(m => !m.expiresAt || m.expiresAt > now);
+        return next.length === prev.length ? prev : next;
+      });
+    }, 5000);
+    return () => clearInterval(sweep);
   }, []);
 
   // Room lifecycle
@@ -251,6 +277,10 @@ export const RoomProvider = ({ children }) => {
     setMessages(prev => prev.map(msg => msg.messageId === messageId ? { ...msg, seenBy } : msg));
   }, []);
 
+  const updateMessageReactions = useCallback((messageId, reactions) => {
+    setMessages(prev => prev.map(msg => msg.messageId === messageId ? { ...msg, reactions } : msg));
+  }, []);
+
   const deleteMessage = useCallback((messageId) => {
     setMessages(prev => prev.filter(msg => msg.messageId !== messageId));
   }, []);
@@ -406,6 +436,8 @@ export const RoomProvider = ({ children }) => {
     addMessage,
     deleteMessage,
     updateMessageSeen,
+    updateMessageReactions,
+    resyncRoom,
     addUser,
     removeUser,
     updateParticipants,

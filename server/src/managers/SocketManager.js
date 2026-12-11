@@ -108,6 +108,10 @@ class SocketManager {
         this.handleKickUser(io, socket, data, callback)
       );
 
+      socket.on(SOCKET_EVENTS.MESSAGE_REACTION, (data) =>
+        this.handleMessageReaction(io, socket, data)
+      );
+
       socket.on(SOCKET_EVENTS.RECONNECT_ROOM, (data, callback) =>
         this.handleReconnectRoom(io, socket, data, callback)
       );
@@ -688,13 +692,37 @@ class SocketManager {
         createdAt: message.createdAt,
         expiresAt: message.expiresAt,
         isHost: message.isHost,
-        replyTo: message.replyTo
+        replyTo: message.replyTo,
+        reactions: message.reactions || []
       });
 
       // Notify members who subscribed to push (generic text, no content)
       notifyRoomMessage(roomId, senderUserId);
     } catch (error) {
       console.error('[Socket] Error sending message:', error);
+    }
+  }
+
+  /**
+   * Handle an emoji reaction toggle on a message
+   */
+  handleMessageReaction(io, socket, data) {
+    try {
+      const { roomId, messageId, emoji } = data || {};
+      if (!roomId || !messageId || typeof emoji !== 'string') return;
+      const cleanEmoji = emoji.trim();
+      if (!cleanEmoji || cleanEmoji.length > 8) return;
+
+      const socketInfo = roomManager.getSocketInfo(socket.id);
+      if (!socketInfo || socketInfo.roomId !== roomId) return;
+      if (!checkRateLimit(socket.id, 30, 2000, 'actions')) return;
+
+      const reactions = messageManager.toggleReaction(roomId, messageId, socketInfo.userId, cleanEmoji);
+      if (!reactions) return;
+
+      io.to(roomId).emit(SOCKET_EVENTS.MESSAGE_REACTION_UPDATE, { messageId, reactions });
+    } catch (error) {
+      console.error('[Socket] Error handling message-reaction:', error);
     }
   }
 
@@ -985,11 +1013,9 @@ class SocketManager {
         return;
       }
 
-      // Check if user is actually a member of this room
-      if (!roomManager.isReturningUser(roomId, roomUserId)) {
-        callback({ error: 'NOT_A_MEMBER' });
-        return;
-      }
+      // A suspended tab can outlive the 45s disconnect grace, so the member record may be
+      // gone by the time the browser comes back. Re-add the same roomUserId instead of
+      // dropping the user out of the room (join-room already restores sessions this way).
 
       // Get room users before joining
       const participantsBefore = roomManager.getRoomUsers(roomId);

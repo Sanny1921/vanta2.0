@@ -36,7 +36,7 @@ class SocketService {
       reconnection: true,
       reconnectionDelay: 1000,
       reconnectionDelayMax: 5000,
-      reconnectionAttempts: 10
+      reconnectionAttempts: Infinity
     });
 
     // Register any buffered/previously defined listeners
@@ -129,7 +129,7 @@ class SocketService {
       if (response.error) {
         console.error('[Socket] Auto-reconnect failed:', response.error);
         // If room is gone, clear session
-        if (['ROOM_NOT_FOUND', 'ROOM_EXPIRED', 'NOT_A_MEMBER'].includes(response.error)) {
+        if (['ROOM_NOT_FOUND', 'ROOM_EXPIRED'].includes(response.error)) {
           sessionStorage.removeItem('vanta_room_id');
           sessionStorage.removeItem('vanta_room_user_id');
           sessionStorage.removeItem('vanta_display_name');
