@@ -23,8 +23,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  flex: 1;
+  /* never shrink below the card and never let flex centering push it out of reach:
+     the auto margin on the card below centres it when it fits and collapses when it does not */
+  flex: 1 1 auto;
+  min-height: 0;
   width: 100%;
+  box-sizing: border-box;
   padding: 40px 20px;
 }
 
@@ -35,6 +39,7 @@
   padding: 32px 24px;
   max-width: 360px;
   width: 100%;
+  margin: auto;
   text-align: center;
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.4);
   display: flex;
@@ -305,6 +310,32 @@
 @media (max-width: 768px) {
   .btn-message-reply {
     opacity: 0.55;
+  }
+}
+
+/* Touch screens have no hover: reply and add-reaction stay visible and tappable */
+@media (hover: none) {
+  .btn-message-reply {
+    opacity: 1;
+    min-height: 26px;
+    padding: 4px 8px;
+  }
+  .btn-message-reply:active {
+    color: var(--vanta-accent);
+    background-color: rgba(var(--vanta-accent-rgb), 0.1);
+  }
+}
+
+/* Short viewports (keyboard open, landscape phones): keep the empty card fully in view */
+@media (max-height: 620px) {
+  .vanta-empty-state {
+    padding: 12px;
+  }
+  .empty-state-card {
+    padding: 18px 16px;
+  }
+  .empty-state-card p {
+    margin-bottom: 14px;
   }
 }
 

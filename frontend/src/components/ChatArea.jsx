@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { useUI } from '../context/UIContext';
 import { getAppUrl } from '../config/constants';
@@ -16,9 +16,47 @@ export default function ChatArea({
   onReact
 }) {
   const [pickerFor, setPickerFor] = useState(null);
+  const longPressRef = useRef({ timer: null, x: 0, y: 0, fired: false });
   const REACTION_EMOJI = ['🔥', '❤️', '👍', '😂', '🎯', '😍'];
   const { showToast } = useUI();
   const hasUserMessages = messages.some(msg => msg.type === 'user' || msg.type === 'text' || msg.type === 'voice' || msg.type === 'image');
+
+  // Long-press on a bubble opens the reply action on touch screens, where there is no hover
+  const startLongPress = (msg) => (e) => {
+    if (isRoomDeleted || typeof onReply !== 'function') return;
+    const touch = e.touches && e.touches[0] ? e.touches[0] : e;
+    longPressRef.current.fired = false;
+    longPressRef.current.x = touch.clientX;
+    longPressRef.current.y = touch.clientY;
+    clearTimeout(longPressRef.current.timer);
+    longPressRef.current.timer = setTimeout(() => {
+      longPressRef.current.fired = true;
+      onReply(msg);
+      if (navigator.vibrate) navigator.vibrate(10);
+    }, 450);
+  };
+
+  const moveLongPress = (e) => {
+    if (!longPressRef.current.timer) return;
+    const touch = e.touches && e.touches[0] ? e.touches[0] : e;
+    if (Math.abs(touch.clientX - longPressRef.current.x) > 10 || Math.abs(touch.clientY - longPressRef.current.y) > 10) {
+      clearTimeout(longPressRef.current.timer);
+      longPressRef.current.timer = null;
+    }
+  };
+
+  const cancelLongPress = () => {
+    clearTimeout(longPressRef.current.timer);
+    longPressRef.current.timer = null;
+  };
+
+  const handleLongPressMenu = (e) => {
+    // A long press that we already turned into a reply should not also open the text-selection menu
+    if (longPressRef.current.fired) {
+      e.preventDefault();
+      longPressRef.current.fired = false;
+    }
+  };
 
   const handleCopyLink = () => {
     const appUrl = getAppUrl();
@@ -257,7 +295,14 @@ export default function ChatArea({
                     </button>
                   )}
                 </div>
-                <div className="message-text-content">
+                <div
+                  className="message-text-content"
+                  onTouchStart={startLongPress(msg)}
+                  onTouchMove={moveLongPress}
+                  onTouchEnd={cancelLongPress}
+                  onTouchCancel={cancelLongPress}
+                  onContextMenu={handleLongPressMenu}
+                >
                   {renderReplyPreview(msg)}
                   {msg.type === 'voice' ? (
                     <VoicePlayer

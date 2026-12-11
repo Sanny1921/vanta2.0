@@ -726,11 +726,22 @@
   .room-container.soft .message-header-info {
     gap: 5px;
   }
-  .room-container.soft .btn-message-reply span {
-    display: none;
-  }
   .room-container.soft .btn-message-reply {
-    padding: 2px 3px;
+    padding: 4px 9px;
+    min-height: 26px;
+    border-radius: 999px;
+    background: var(--soft-accent-soft);
+    color: var(--vanta-accent);
+    opacity: 1;
+    font-size: 11px;
+    font-weight: 600;
+    gap: 4px;
+  }
+  .room-container.soft .message-row.own .btn-message-reply {
+    color: var(--vanta-accent);
+  }
+  .room-container.soft .reaction-add {
+    opacity: 1;
   }
   .room-container.soft .message-input-footer {
     padding: 8px 12px 12px;
@@ -752,5 +763,22 @@
     height: 38px;
     min-width: 38px;
     border-radius: 12px;
+  }
+}
+
+/* Composer hugs the keyboard: the gesture-bar safe area is only reserved while the keyboard is
+   closed. Room.jsx sets --soft-safe-bottom to 0px whenever the visual viewport is shrunk by the
+   keyboard, which is what used to leave a cream strip between the composer and the keyboard. */
+.room-container.soft .message-input-footer {
+  padding-bottom: calc(12px + var(--soft-safe-bottom, env(safe-area-inset-bottom, 0px)));
+}
+
+/* Touch screens have no hover: the add-reaction button stays visible and tappable */
+@media (hover: none) {
+  .room-container.soft .reaction-add {
+    opacity: 1;
+  }
+  .room-container.soft .btn-message-reply {
+    opacity: 1;
   }
 }

@@ -567,28 +567,59 @@ export default function Room() {
   useEffect(() => {
     if (!window.visualViewport) return;
 
+    // Tallest layout height seen since the room opened. With the keyboard up the browser shrinks the
+    // viewport, so a drop against this baseline means the keyboard is on screen.
+    let tallestHeight = window.innerHeight;
+
     const handleViewportChange = () => {
       const visualHeight = window.visualViewport.height;
       const offsetTop = window.visualViewport.offsetTop;
+      if (window.innerHeight > tallestHeight) tallestHeight = window.innerHeight;
+      const keyboardOpen = tallestHeight - visualHeight > 120;
 
-      document.documentElement.style.setProperty('--visual-height', `${visualHeight}px`);
+      // With interactive-widget=resizes-content the layout viewport itself shrinks for the keyboard,
+      // which is the reliable number. Browsers that keep the layout viewport and only shrink the
+      // visual viewport still get the visual height.
+      const layoutHeight = document.documentElement.clientHeight;
+      const layoutShrank = tallestHeight - layoutHeight > 120;
+      const height = layoutShrank ? Math.min(layoutHeight, tallestHeight) : visualHeight;
+
+      document.documentElement.style.setProperty('--visual-height', `${height}px`);
       document.documentElement.style.setProperty('--visual-top', `${offsetTop}px`);
+      document.documentElement.dataset.keyboard = keyboardOpen ? 'open' : 'closed';
+      // While the keyboard is up its top edge is the bottom of the screen, so the gesture-bar safe
+      // area must not be reserved (that is what left a strip between the composer and the keyboard).
+      if (keyboardOpen) {
+        document.documentElement.style.setProperty('--soft-safe-bottom', '0px');
+      } else {
+        document.documentElement.style.removeProperty('--soft-safe-bottom');
+      }
 
       // Prevent automatic browser scroll adjustment
       window.scrollTo(0, 0);
       document.body.scrollTop = 0;
 
-      // Snap to bottom instantly to avoid smooth scroll animations fighting the viewport resize
-      messagesEndRef.current?.scrollIntoView({ behavior: 'auto' });
-
-      // Secondary snap in next tick to ensure layout has fully settled
-      setTimeout(() => {
+      // Snap to bottom instantly to avoid smooth scroll animations fighting the viewport resize.
+      // Only when there are messages: with the empty-state card there is nothing to snap to, and
+      // scrolling would push the card's top edge out of view.
+      if (document.querySelector('.message-row')) {
         messagesEndRef.current?.scrollIntoView({ behavior: 'auto' });
-      }, 30);
+
+        // Secondary snap in next tick to ensure layout has fully settled
+        setTimeout(() => {
+          messagesEndRef.current?.scrollIntoView({ behavior: 'auto' });
+        }, 30);
+      }
+
+    };
+
+    const handleOrientationChange = () => {
+      tallestHeight = window.innerHeight;
     };
 
     window.visualViewport.addEventListener('resize', handleViewportChange);
     window.visualViewport.addEventListener('scroll', handleViewportChange);
+    window.addEventListener('orientationchange', handleOrientationChange);
 
     // Initial run
     handleViewportChange();
@@ -596,6 +627,9 @@ export default function Room() {
     return () => {
       window.visualViewport.removeEventListener('resize', handleViewportChange);
       window.visualViewport.removeEventListener('scroll', handleViewportChange);
+      window.removeEventListener('orientationchange', handleOrientationChange);
+      document.documentElement.removeAttribute('data-keyboard');
+      document.documentElement.style.removeProperty('--soft-safe-bottom');
     };
   }, []);
 
