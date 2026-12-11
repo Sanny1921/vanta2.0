@@ -10,16 +10,30 @@ self.addEventListener('push', (event) => {
   const title = data.title || 'Vanta';
   const body = data.body || 'New message in your room';
   const url = data.url || '/';
-  event.waitUntil(
-    self.registration.showNotification(title, {
+  event.waitUntil((async () => {
+    const clientList = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+
+    // Let any open tab know a push landed (used to keep the unread state honest)
+    clientList.forEach((client) => {
+      try {
+        client.postMessage({ type: 'vanta-push', title, url });
+      } catch (e) {
+        // ignore
+      }
+    });
+
+    const someoneIsWatching = clientList.some((client) => client.visibilityState === 'visible');
+    if (someoneIsWatching) return;
+
+    await self.registration.showNotification(title, {
       body,
       data: { url },
       icon: '/manifest-icon-192.png',
       badge: '/manifest-icon-192.png',
       tag: 'vanta-room-message',
       renotify: true
-    })
-  );
+    });
+  })());
 });
 
 self.addEventListener('notificationclick', (event) => {

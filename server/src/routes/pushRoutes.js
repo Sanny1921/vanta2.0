@@ -1,6 +1,6 @@
 import express from 'express';
 import roomManager from '../managers/RoomManager.js';
-import { isPushEnabled, getPublicKey, saveSubscription } from '../utils/pushService.js';
+import { isPushEnabled, getPublicKey, saveSubscription, removeSubscription } from '../utils/pushService.js';
 
 const router = express.Router();
 
@@ -48,6 +48,20 @@ router.post('/rooms/:roomId/push-subscription', (req, res) => {
     console.error('[Error] [Push] Failed saving subscription:', error);
     return res.status(500).json({ error: 'Internal server error.' });
   }
+});
+
+/**
+ * DELETE /api/rooms/:roomId/push-subscription
+ * Drop a member's subscription when they switch notifications off.
+ */
+router.delete('/rooms/:roomId/push-subscription', (req, res) => {
+  const { roomId } = req.params;
+  const roomUserId = req.headers['x-room-user-id'];
+  if (!roomUserId) {
+    return res.status(400).json({ error: 'Missing room user id.' });
+  }
+  removeSubscription(roomId, roomUserId);
+  return res.json({ ok: true });
 });
 
 export default router;

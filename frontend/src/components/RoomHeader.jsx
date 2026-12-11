@@ -6,6 +6,8 @@ import VoiceCallControls from './VoiceCallControls';
 import ThemeSwitcher from './ThemeSwitcher';
 import { IconBell, IconBellOff, IconMore, IconVideo } from './icons';
 import { isSoundOn, setSoundOn } from '../services/soundService';
+import { subscribeRoomPush, unsubscribeRoomPush } from '../services/pushService';
+import { requestNotificationPermission } from '../services/notificationService';
 import '../css/RoomHeader.css';
 
 export default function RoomHeader({
@@ -41,10 +43,30 @@ export default function RoomHeader({
   const voicePanelRef = useRef(null);
   const { showToast } = useUI();
   const [soundOn, setSoundOnState] = useState(isSoundOn());
-  const toggleSound = () => {
+  // The bell is the one deliberate gesture that opens the browser permission prompt
+  const toggleSound = async () => {
     const next = !soundOn;
     setSoundOn(next);
     setSoundOnState(next);
+
+    if (!next) {
+      unsubscribeRoomPush(roomId);
+      showToast('Notifications off', 'info');
+      return;
+    }
+
+    const permission = await requestNotificationPermission();
+    if (permission === 'granted') {
+      const subscribed = await subscribeRoomPush(roomId);
+      showToast(
+        subscribed ? 'Notifications on' : 'Sound on, but notifications could not be set up',
+        subscribed ? 'success' : 'error'
+      );
+    } else if (permission === 'denied') {
+      showToast('Browser blocked notifications. Allow them from the lock icon in the address bar.', 'error');
+    } else {
+      showToast('Sound on. Allow notifications to get pinged.', 'info');
+    }
   };
 
   // Close dropdown when clicking outside
@@ -145,8 +167,8 @@ export default function RoomHeader({
         <button
           className="btn-sound-toggle"
           onClick={toggleSound}
-          aria-label={soundOn ? 'Mute message sound' : 'Unmute message sound'}
-          title={soundOn ? 'Sound on' : 'Sound off'}
+          aria-label={soundOn ? 'Turn notifications off' : 'Turn notifications on'}
+          title={soundOn ? 'Notifications on' : 'Notifications off'}
         >
           {soundOn ? <IconBell /> : <IconBellOff />}
         </button>

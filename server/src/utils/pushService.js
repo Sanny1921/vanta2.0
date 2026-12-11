@@ -32,6 +32,12 @@ export const saveSubscription = (roomId, userId, subscription) => {
   return true;
 };
 
+export const removeSubscription = (roomId, userId) => {
+  const roomSubs = subscriptions.get(roomId);
+  if (!roomSubs) return false;
+  return roomSubs.delete(userId);
+};
+
 export const clearRoomSubscriptions = (roomId) => {
   if (subscriptions.delete(roomId)) {
     console.log(`[Push] Cleared push subscriptions for room ${roomId}`);
@@ -45,7 +51,11 @@ export const clearRoomSubscriptions = (roomId) => {
 export const notifyRoomMessage = (roomId, exceptUserId) => {
   if (!configured) return;
   const roomSubs = subscriptions.get(roomId);
-  if (!roomSubs) return;
+  if (!roomSubs || roomSubs.size === 0) {
+    console.log(`[Push] No subscribers for room ${roomId}`);
+    return;
+  }
+  console.log(`[Push] Sending to ${roomSubs.size} subscriber(s) in room ${roomId}`);
 
   const payload = JSON.stringify({
     title: 'Vanta',
@@ -55,7 +65,9 @@ export const notifyRoomMessage = (roomId, exceptUserId) => {
 
   for (const [userId, subscription] of roomSubs.entries()) {
     if (userId === exceptUserId) continue;
-    webpush.sendNotification(subscription, payload).catch((err) => {
+    webpush.sendNotification(subscription, payload).then(() => {
+      console.log(`[Push] Delivered to user ${userId} in room ${roomId}`);
+    }).catch((err) => {
       // 404/410: subscription is gone or revoked - drop it
       if (err && (err.statusCode === 404 || err.statusCode === 410)) {
         roomSubs.delete(userId);

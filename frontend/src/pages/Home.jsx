@@ -6,12 +6,13 @@ import { useUI } from '../context/UIContext';
 import socketService from '../services/socketService';
 import { getAppUrl } from '../config/constants';
 import ThemeSwitcher from '../components/ThemeSwitcher';
-import { IconX, IconMore } from '../components/icons';
+import { IconX, IconMore, IconClock } from '../components/icons';
 import '../css/Home.css';
 import '../css/redesign.css';
 import '../css/redesign-room.css';
 
 const DIAG_PREFIX = '[Diag][Home]';
+const API_BASE = (import.meta.env.VITE_API_URL || import.meta.env.VITE_SOCKET_URL || '').replace(/\/+$/, '');
 
 function LiveConversationDemo() {
   const [step, setStep] = useState(0);
@@ -262,6 +263,8 @@ export default function Home() {
   // Modal control states
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isJoinModalOpen, setIsJoinModalOpen] = useState(false);
+  // What an invite link points at: checking | ok | expired | unknown (lookup unavailable)
+  const [joinLookup, setJoinLookup] = useState({ status: 'idle', roomName: '' });
   const [activeFaqIndex, setActiveFaqIndex] = useState(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
@@ -326,15 +329,41 @@ export default function Home() {
     socketService.connect();
   }, []);
 
-  // Pre-fill room ID from invite link and open join modal
+  // An invite link is checked before anything is shown: a dead room never opens a join form
   useEffect(() => {
-    if (roomId) {
-      setIsJoinModalOpen(true);
-      setJoinForm((prev) => ({
-        ...prev,
-        roomId: roomId.toUpperCase()
-      }));
+    if (!roomId) {
+      setJoinLookup({ status: 'idle', roomName: '' });
+      return undefined;
     }
+
+    const code = roomId.toUpperCase();
+    let cancelled = false;
+    setJoinForm((prev) => ({ ...prev, roomId: code }));
+    setJoinLookup({ status: 'checking', roomName: '' });
+
+    fetch(`${API_BASE}/api/rooms/${code}`)
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`lookup ${res.status}`))))
+      .then((data) => {
+        if (cancelled) return;
+        if (data && data.found && data.active) {
+          setJoinLookup({ status: 'ok', roomName: data.roomName || '' });
+          setIsJoinModalOpen(true);
+        } else if (data && (data.found === false || data.active === false)) {
+          setJoinLookup({ status: 'expired', roomName: data.roomName || '' });
+          setIsJoinModalOpen(false);
+        } else {
+          setJoinLookup({ status: 'unknown', roomName: '' });
+          setIsJoinModalOpen(true);
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        // No lookup endpoint (older backend): fall back to the plain join form
+        setJoinLookup({ status: 'unknown', roomName: '' });
+        setIsJoinModalOpen(true);
+      });
+
+    return () => { cancelled = true; };
   }, [roomId]);
 
   const handleCreateSubmit = async (e) => {
@@ -453,6 +482,12 @@ export default function Home() {
     setIsCreateModalOpen(false);
     setIsJoinModalOpen(false);
     setError(null);
+  };
+
+  const closeExpiredRoom = () => {
+    setJoinLookup({ status: 'idle', roomName: '' });
+    setError(null);
+    navigate('/');
   };
 
   const toggleFaq = (index) => {
@@ -1092,6 +1127,30 @@ export default function Home() {
         </div>
       )}
 
+      {/* EXPIRED INVITE LINK */}
+      {joinLookup.status === 'expired' && (
+        <div className="modal-backdrop" onClick={closeExpiredRoom}>
+          <div className="modal-content expired-room-card" onClick={(e) => e.stopPropagation()}>
+            <button className="btn-modal-close" onClick={closeExpiredRoom} aria-label="Close"><IconX /></button>
+            <div className="expired-room-body">
+              <span className="expired-room-icon"><IconClock size={20} /></span>
+              <h2>This room has ended</h2>
+              <p>
+                Invite links stop working when the room&apos;s timer runs out, and the messages go with it.
+                There is nothing left to join.
+              </p>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => { closeExpiredRoom(); setIsCreateModalOpen(true); }}
+              >
+                Create a new room
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* JOIN ROOM MODAL */}
       {isJoinModalOpen && (
         <div className="modal-backdrop" onClick={closeModals}>
@@ -1111,18 +1170,28 @@ export default function Home() {
                 </div>
               )}
 
-              <div className="form-group">
-                <label htmlFor="roomId">Room ID *</label>
-                <input
-                  type="text"
-                  id="roomId"
-                  placeholder="Enter room ID"
-                  value={joinForm.roomId}
-                  onChange={(e) => setJoinForm({ ...joinForm, roomId: e.target.value.toUpperCase() })}
-                  required
-                  autoFocus
-                />
-              </div>
+              {roomId ? (
+                <div className="form-group">
+                  <label>Room</label>
+                  <div className="join-room-chip">
+                    <span className="join-room-code">{joinForm.roomId}</span>
+                    {joinLookup.roomName && <span className="join-room-name">{joinLookup.roomName}</span>}
+                  </div>
+                </div>
+              ) : (
+                <div className="form-group">
+                  <label htmlFor="roomId">Room ID *</label>
+                  <input
+                    type="text"
+                    id="roomId"
+                    placeholder="Enter room ID"
+                    value={joinForm.roomId}
+                    onChange={(e) => setJoinForm({ ...joinForm, roomId: e.target.value.toUpperCase() })}
+                    required
+                    autoFocus
+                  />
+                </div>
+              )}
 
               <div className="form-group">
                 <label htmlFor="displayName">Your Name *</label>
@@ -1133,6 +1202,7 @@ export default function Home() {
                   value={joinForm.displayName}
                   onChange={(e) => setJoinForm({ ...joinForm, displayName: e.target.value })}
                   required
+                  autoFocus={Boolean(roomId)}
                 />
               </div>
 

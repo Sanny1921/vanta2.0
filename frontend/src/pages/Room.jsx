@@ -4,13 +4,18 @@ import { useRoom } from '../context/RoomContext';
 import { useUI } from '../context/UIContext';
 import socketService from '../services/socketService';
 import webRTCService from '../services/WebRTCService';
-import { setupRoomPush } from '../services/pushService';
+import { subscribeRoomPush, unsubscribeRoomPush } from '../services/pushService';
+import {
+  notificationPermission,
+  requestNotificationPermission
+} from '../services/notificationService';
 import { SOCKET_EVENTS, SYSTEM_MESSAGE_TYPES, getAppUrl } from '../config/constants';
 import ParticipantList from '../components/ParticipantList';
 import ChatArea from '../components/ChatArea';
 import MessageInput from '../components/MessageInput';
 import RoomHeader from '../components/RoomHeader';
-import { playMessageSound } from '../services/soundService';
+import NotificationPrompt from '../components/NotificationPrompt';
+import { playMessageSound, isSoundOn } from '../services/soundService';
 
 import RoomDetailsModal from '../components/RoomDetailsModal';
 import ManageUsersModal from '../components/ManageUsersModal';
@@ -76,6 +81,10 @@ export default function Room() {
   const isInVoiceCallRef = useRef(false);
   const isVoiceMutedRef = useRef(false);
   const isListenerOnlyRef = useRef(false);
+  const [notifPermission, setNotifPermission] = useState(() => notificationPermission());
+  const [showNotifPrompt, setShowNotifPrompt] = useState(false);
+  const [notifPromptDismissed, setNotifPromptDismissed] = useState(false);
+  const notifPromptDismissedRef = useRef(false);
   const [rejoining, setRejoining] = useState(() => {
     const cachedRoomId = sessionStorage.getItem('vanta_room_id');
     const cachedDisplayName = sessionStorage.getItem('vanta_display_name');
@@ -167,12 +176,54 @@ export default function Room() {
     sessionStorage.removeItem('vanta_voice_muted');
   }, []);
 
-  // Subscribe this device to the room's push notifications (generic text only)
+  // Notifications: the browser prompt is never fired on first paint. This effect only picks up a
+  // device that already granted permission; everything else goes through the prompt card below.
   useEffect(() => {
-    if (currentRoom) {
-      setupRoomPush(currentRoom);
+    if (currentRoom && isSoundOn() && notificationPermission() === 'granted') {
+      subscribeRoomPush(currentRoom);
     }
   }, [currentRoom]);
+
+  // Ask again when in-app notifications are on but the browser permission is missing
+  useEffect(() => {
+    if (!currentRoom) return;
+    const refresh = () => {
+      const permission = notificationPermission();
+      setNotifPermission(permission);
+      if (permission === 'granted') {
+        setShowNotifPrompt(false);
+      } else if (isSoundOn() && !notifPromptDismissed) {
+        setShowNotifPrompt(true);
+      } else {
+        setShowNotifPrompt(false);
+      }
+    };
+    refresh();
+    const timer = setTimeout(refresh, 3000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [currentRoom, notifPromptDismissed]);
+
+  const handleEnableNotifications = useCallback(async () => {
+    const permission = await requestNotificationPermission();
+    setNotifPermission(permission);
+    if (permission === 'granted') {
+      setShowNotifPrompt(false);
+      if (currentRoom) await subscribeRoomPush(currentRoom);
+      showToast('Browser notifications on', 'success');
+    } else if (permission === 'denied') {
+      showToast('Notifications blocked. Allow them from the lock icon in the address bar.', 'error');
+    }
+  }, [currentRoom, showToast]);
+
+  const handleDismissNotifPrompt = useCallback(() => {
+    notifPromptDismissedRef.current = true;
+    setNotifPromptDismissed(true);
+    setShowNotifPrompt(false);
+  }, []);
 
   const joinVoiceCall = useCallback(async ({ restore = false } = {}) => {
     if (!currentRoom || !roomUserId || isJoiningVoiceCall) return;
@@ -848,6 +899,14 @@ export default function Room() {
           isInVideoCall={videoCall.status === 'joined'}
           onOpenVideoPanel={() => setIsVideoPanelOpen(true)}
         />
+
+        {showNotifPrompt && (
+          <NotificationPrompt
+            permission={notifPermission}
+            onEnable={handleEnableNotifications}
+            onDismiss={handleDismissNotifPrompt}
+          />
+        )}
 
         <ChatArea
           messages={messages}

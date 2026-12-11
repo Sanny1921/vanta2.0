@@ -247,3 +247,172 @@ html:not([data-accent="purple"]):not([data-accent="blue"]):not([data-accent="ros
   --vanta-accent-rgb: 201, 80, 43 !important;
   --vanta-gradient-start: #C9502B !important;
 }
+
+/* ---------- form fields: neutral by default, ink on focus, red only for a real failure ---------- */
+.form-container input:focus,
+.form-container select:focus,
+.form-container textarea:focus {
+  border-color: #191512 !important;
+  box-shadow: 0 0 0 3px rgba(25, 21, 18, 0.08) !important;
+  outline: none !important;
+}
+.form-container input.input-error,
+.form-container select.input-error,
+.form-container textarea.input-error,
+.form-container input[aria-invalid="true"],
+.form-container select[aria-invalid="true"],
+.form-container textarea[aria-invalid="true"] {
+  border-color: #B3261E !important;
+  box-shadow: 0 0 0 3px rgba(179, 38, 30, 0.12) !important;
+}
+.form-container input:-webkit-autofill,
+.form-container input:-webkit-autofill:hover,
+.form-container input:-webkit-autofill:focus,
+.form-container select:-webkit-autofill,
+.form-container textarea:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px #F6F3EE inset !important;
+  -webkit-text-fill-color: #191512 !important;
+  caret-color: #191512;
+  border: 1px solid #E7E0D6 !important;
+}
+
+/* room carried by an invite link: shown, never editable */
+.join-room-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: #F6F3EE;
+  border: 1px solid #E7E0D6;
+}
+.join-room-code {
+  font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #191512;
+}
+.join-room-name {
+  font-size: 13px;
+  color: #5C544C;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+/* ---------- expired invite link ---------- */
+.expired-room-card {
+  max-width: 400px;
+}
+.expired-room-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  padding: 8px 4px 4px;
+}
+.expired-room-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  background: #FBEDE6;
+  color: #C9502B;
+}
+.expired-room-body h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #191512;
+}
+.expired-room-body p {
+  margin: 0 0 6px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #5C544C;
+}
+
+/* ---------- overlays: sized to the visible viewport, never clipped by chrome or a bottom bar ---------- */
+.modal-backdrop,
+.participant-list-overlay,
+.vanta-custom-modal-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  box-sizing: border-box !important;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)) !important;
+  display: flex !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+}
+
+.modal-content,
+.participant-list-modal,
+.vanta-custom-modal,
+.expired-room-card {
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important;
+  margin: auto !important; /* centres when it fits, never clips when it does not */
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+
+/* the card body scrolls, the primary action stays reachable at the bottom of the card */
+.modal-content .form-container,
+.modal-content .expired-room-body,
+.participant-list-content {
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+.modal-content .form-container > button[type="submit"],
+.modal-content .form-container > .btn-primary,
+.expired-room-body > .btn-primary {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+}
+
+.modal-content .form-container > button[type="submit"],
+.modal-content .form-container > .btn-primary {
+  background-color: var(--vanta-accent);
+  margin-top: 12px;
+  /* the white ring hides the fields scrolling underneath the pinned button */
+  box-shadow: 0 0 0 16px #fff;
+}
+
+/* shorter screens: tighter card padding so the whole card still fits */
+@media (max-height: 720px) {
+  .modal-content .form-container {
+    padding: 26px 20px 18px !important;
+  }
+  .modal-content h2,
+  .form-container h2 {
+    font-size: 19px !important;
+    margin-bottom: 14px !important;
+  }
+  .form-group {
+    margin-bottom: 12px !important;
+  }
+  .form-group small,
+  .field-help {
+    margin-top: 5px !important;
+    font-size: 11.5px !important;
+  }
+  .btn-modal-close {
+    top: 14px !important;
+    right: 14px !important;
+  }
+}

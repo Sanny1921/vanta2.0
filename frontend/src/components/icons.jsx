@@ -142,3 +142,12 @@ export function IconSignal({ size = 15 }) {
     </svg>
   );
 }
+
+export function IconClock({ size = 17 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...base}>
+      <circle cx="12" cy="12" r="9" />
+      <polyline points="12 7 12 12 16 14" />
+    </svg>
+  );
+}

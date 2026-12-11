@@ -106,6 +106,19 @@ class MessageManager {
     if (!message) return null;
 
     if (!Array.isArray(message.reactions)) message.reactions = [];
+
+    // One reaction per person per message: a new emoji replaces whatever they picked before,
+    // and tapping the same emoji again removes their reaction entirely.
+    const alreadyPickedThis = message.reactions.some(
+      r => r.emoji === emoji && r.userIds.includes(userId)
+    );
+    message.reactions.forEach(r => {
+      if (r.emoji === emoji) return;
+      const at = r.userIds.indexOf(userId);
+      if (at !== -1) r.userIds.splice(at, 1);
+    });
+    message.reactions = message.reactions.filter(r => r.userIds.length > 0);
+
     let entry = message.reactions.find(r => r.emoji === emoji);
     if (!entry) {
       if (message.reactions.length >= 6) return message.reactions;
@@ -113,12 +126,10 @@ class MessageManager {
       message.reactions.push(entry);
     }
 
-    const at = entry.userIds.indexOf(userId);
-    if (at === -1) {
-      if (entry.userIds.length >= 50) return message.reactions;
+    if (alreadyPickedThis) {
+      entry.userIds = entry.userIds.filter(id => id !== userId);
+    } else if (entry.userIds.length < 50) {
       entry.userIds.push(userId);
-    } else {
-      entry.userIds.splice(at, 1);
     }
 
     message.reactions = message.reactions.filter(r => r.userIds.length > 0);

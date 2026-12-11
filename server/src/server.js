@@ -8,6 +8,7 @@ import voiceRoutes from './routes/voiceRoutes.js';
 import imageRoutes from './routes/imageRoutes.js';
 import pushRoutes from './routes/pushRoutes.js';
 import livekitRoutes from './routes/livekitRoutes.js';
+import roomRoutes from './routes/roomRoutes.js';
 import { clearAllVoiceFiles } from './utils/voiceCleanup.js';
 
 const PORT = process.env.PORT || 3001;
@@ -34,6 +35,7 @@ app.use('/api', imageRoutes);
 
 // Mount web push API routes
 app.use('/api', pushRoutes);
+app.use('/api', roomRoutes);
 
 // Mount video call (LiveKit) token routes
 app.use('/api', livekitRoutes);
