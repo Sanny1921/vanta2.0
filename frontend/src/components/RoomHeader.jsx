@@ -4,7 +4,7 @@ import { useUI } from '../context/UIContext';
 import { getAppUrl } from '../config/constants';
 import VoiceCallControls from './VoiceCallControls';
 import ThemeSwitcher from './ThemeSwitcher';
-import { IconBell, IconBellOff, IconMore, IconVideo } from './icons';
+import { IconBell, IconBellOff, IconMore } from './icons';
 import { isSoundOn, setSoundOn } from '../services/soundService';
 import { subscribeRoomPush, unsubscribeRoomPush } from '../services/pushService';
 import { requestNotificationPermission } from '../services/notificationService';
@@ -31,11 +31,7 @@ export default function RoomHeader({
   onJoinCall,
   onLeaveCall,
   onToggleMute,
-  onToggleListenerOnly,
-  // Video call props
-  videoParticipants,
-  isInVideoCall,
-  onOpenVideoPanel
+  onToggleListenerOnly
 }) {
   const [showDropdown, setShowDropdown] = useState(false);
   const [showVoicePanel, setShowVoicePanel] = useState(false);
@@ -96,7 +92,6 @@ export default function RoomHeader({
   };
 
   const voiceParticipantCount = voiceParticipants?.length ?? 0;
-  const videoParticipantCount = videoParticipants?.length ?? 0;
 
   return (
     <header className="room-header">
@@ -106,24 +101,6 @@ export default function RoomHeader({
       </div>
 
       <div className="room-header-controls">
-        {/* Video Call Button */}
-        <button
-          className={`btn-voice-call btn-video-call ${isInVideoCall ? 'active' : ''}`}
-          onClick={onOpenVideoPanel}
-          aria-label={
-            videoParticipantCount > 0
-              ? `Video call, ${videoParticipantCount} in call`
-              : 'Open video call'
-          }
-        >
-          <IconVideo />
-          {videoParticipantCount > 0 && (
-            <span className="voice-badge" aria-label={`${videoParticipantCount} in video call`}>
-              {videoParticipantCount}
-            </span>
-          )}
-        </button>
-
         {/* Voice Call Button */}
         <div className="voice-btn-wrapper" ref={voicePanelRef}>
           <button
@@ -304,9 +281,5 @@ RoomHeader.propTypes = {
   onJoinCall: PropTypes.func.isRequired,
   onLeaveCall: PropTypes.func.isRequired,
   onToggleMute: PropTypes.func.isRequired,
-  onToggleListenerOnly: PropTypes.func.isRequired,
-  // Video call props
-  videoParticipants: PropTypes.array,
-  isInVideoCall: PropTypes.bool,
-  onOpenVideoPanel: PropTypes.func.isRequired
+  onToggleListenerOnly: PropTypes.func.isRequired
 };

@@ -20,8 +20,6 @@ import { playMessageSound, isSoundOn } from '../services/soundService';
 import RoomDetailsModal from '../components/RoomDetailsModal';
 import ManageUsersModal from '../components/ManageUsersModal';
 import RoomSidebar from '../components/RoomSidebar';
-import VideoCallPanel from '../components/VideoCallPanel';
-import useVideoCall from '../hooks/useVideoCall';
 import '../css/Room.css';
 import '../css/redesign-room.css';
 import '../css/soft-room.css';
@@ -70,8 +68,6 @@ export default function Room() {
   const [isListenerOnly, setIsListenerOnly] = useState(false);
   const [voiceParticipants, setVoiceParticipants] = useState([]);
   const [remoteVoiceStreams, setRemoteVoiceStreams] = useState([]);
-  const [videoParticipants, setVideoParticipants] = useState([]);
-  const [isVideoPanelOpen, setIsVideoPanelOpen] = useState(false);
   const messagesEndRef = useRef(null);
   const hasSynced = useRef(false);
   const roomUserIdRef = useRef(null);
@@ -90,23 +86,6 @@ export default function Room() {
     const cachedDisplayName = sessionStorage.getItem('vanta_display_name');
     return (!currentRoom && cachedRoomId === roomId && cachedDisplayName);
   });
-
-  const videoCall = useVideoCall({
-    roomId: currentRoom || roomId,
-    roomUserId,
-    displayName,
-    showToast
-  });
-
-  // Keep the room-wide video roster in sync with our own call state
-  useEffect(() => {
-    if (videoCall.status === 'joined') {
-      socketService.joinVideoCall({ isCameraOn: videoCall.camOn });
-    } else if (videoCall.status === 'idle') {
-      socketService.leaveVideoCall();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [videoCall.status]);
 
   useEffect(() => {
     roomUserIdRef.current = roomUserId;
@@ -457,18 +436,6 @@ export default function Room() {
       }
     });
 
-    socketService.on(SOCKET_EVENTS.VIDEO_CALL_USERS, (data) => {
-      setVideoParticipants(data.participants || []);
-    });
-
-    socketService.on(SOCKET_EVENTS.VIDEO_CALL_USER_JOINED, (data) => {
-      setVideoParticipants(data.participants || []);
-    });
-
-    socketService.on(SOCKET_EVENTS.VIDEO_CALL_USER_LEFT, (data) => {
-      setVideoParticipants(data.participants || []);
-    });
-
     const handleSocketConnect = () => {
       if (sessionStorage.getItem('vanta_voice_call_active') === 'true') {
         setTimeout(() => {
@@ -546,9 +513,6 @@ export default function Room() {
       socketService.off(SOCKET_EVENTS.VOICE_CALL_USERS);
       socketService.off(SOCKET_EVENTS.VOICE_CALL_USER_JOINED);
       socketService.off(SOCKET_EVENTS.VOICE_CALL_USER_LEFT);
-      socketService.off(SOCKET_EVENTS.VIDEO_CALL_USERS);
-      socketService.off(SOCKET_EVENTS.VIDEO_CALL_USER_JOINED);
-      socketService.off(SOCKET_EVENTS.VIDEO_CALL_USER_LEFT);
       socketService.off('connect', handleSocketConnect);
 
       // WebRTC Cleanups
@@ -790,7 +754,6 @@ export default function Room() {
     }).then(confirmed => {
       if (confirmed) {
         leaveVoiceCall();
-        videoCall.leave();
         leaveRoom();
         navigate('/');
       }
@@ -895,9 +858,6 @@ export default function Room() {
           onLeaveCall={() => leaveVoiceCall()}
           onToggleMute={toggleVoiceMute}
           onToggleListenerOnly={toggleListenerOnly}
-          videoParticipants={videoParticipants}
-          isInVideoCall={videoCall.status === 'joined'}
-          onOpenVideoPanel={() => setIsVideoPanelOpen(true)}
         />
 
         {showNotifPrompt && (
@@ -1033,14 +993,6 @@ export default function Room() {
           onTerminate={handleTerminateRoom}
         />
       </div>
-
-      <VideoCallPanel
-        open={isVideoPanelOpen}
-        onClose={() => setIsVideoPanelOpen(false)}
-        call={videoCall}
-        displayName={displayName}
-        roomName={roomSettings?.roomName}
-      />
 
       {/* Hidden audio elements for remote voice call streams */}
       <div className="voice-call-audio" aria-hidden="true" style={{ display: 'none' }}>

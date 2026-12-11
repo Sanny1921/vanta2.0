@@ -16,7 +16,6 @@ const passwordFailures = new Map();
 // In-memory rate limiting map: key -> { messages: [timestamps], actions: [timestamps] }
 const rateLimits = new Map();
 const MAX_VOICE_PARTICIPANTS = 8;
-const MAX_VIDEO_PARTICIPANTS = 15;
 const DIAG_PREFIX = '[Diag][SocketManager]';
 
 /**
@@ -41,7 +40,6 @@ const checkRateLimit = (key, limit, windowMs, type = 'actions') => {
 class SocketManager {
   constructor() {
     this.voiceParticipants = new Map();
-    this.videoParticipants = new Map();
   }
 
   /**
@@ -140,14 +138,6 @@ class SocketManager {
 
       socket.on(SOCKET_EVENTS.VOICE_CALL_LEAVE, () =>
         this.handleVoiceCallLeave(io, socket)
-      );
-
-      socket.on(SOCKET_EVENTS.VIDEO_CALL_JOIN, (data, callback) =>
-        this.handleVideoCallJoin(io, socket, data, callback)
-      );
-
-      socket.on(SOCKET_EVENTS.VIDEO_CALL_LEAVE, () =>
-        this.handleVideoCallLeave(io, socket)
       );
 
       socket.on('disconnect', () =>
@@ -392,11 +382,6 @@ class SocketManager {
         participants: this.getVoiceParticipantList(roomId)
       });
 
-      // Emit current video call participants directly to the joining socket
-      socket.emit(SOCKET_EVENTS.VIDEO_CALL_USERS, {
-        participants: this.getVideoParticipantList(roomId)
-      });
-
       // Get room messages
       const messages = messageManager.getActiveMessages(roomId);
       const participantsAfter = roomManager.getRoomUsers(roomId);
@@ -415,7 +400,6 @@ class SocketManager {
         messages,
         participants: participantsAfter,
         voiceParticipants: this.getVoiceParticipantList(roomId),
-        videoParticipants: this.getVideoParticipantList(roomId),
         settings: {
           roomLifespanMinutes: room.settings.roomLifespanMinutes,
           autoDeleteMinutes: room.settings.autoDeleteMinutes,
@@ -551,11 +535,6 @@ class SocketManager {
         participants: this.getVoiceParticipantList(roomId)
       });
 
-      // Emit current video call participants directly to the joining socket
-      socket.emit(SOCKET_EVENTS.VIDEO_CALL_USERS, {
-        participants: this.getVideoParticipantList(roomId)
-      });
-
       const messages = messageManager.getActiveMessages(roomId);
       const participantsAfter = roomManager.getRoomUsers(roomId);
 
@@ -573,7 +552,6 @@ class SocketManager {
         messages,
         participants: participantsAfter,
         voiceParticipants: this.getVoiceParticipantList(roomId),
-        videoParticipants: this.getVideoParticipantList(roomId),
         settings: {
           roomLifespanMinutes: room.settings.roomLifespanMinutes,
           autoDeleteMinutes: room.settings.autoDeleteMinutes,
@@ -889,7 +867,6 @@ class SocketManager {
 
       if (removedUser) {
         this.removeVoiceParticipant(io, roomId, removedUser.roomUserId);
-        this.removeVideoParticipant(io, roomId, removedUser.roomUserId);
 
         // Disconnect/leave room for the kicked socket
         io.to(targetSocketId).emit(SOCKET_EVENTS.KICKED_FROM_ROOM, { roomId });
@@ -987,7 +964,6 @@ class SocketManager {
       const user = roomManager.removeUserFromRoom(roomId, socket.id);
       if (user) {
         this.removeVoiceParticipant(io, roomId, user.roomUserId);
-        this.removeVideoParticipant(io, roomId, user.roomUserId);
         socket.leave(roomId);
 
         console.log(
@@ -1063,11 +1039,6 @@ class SocketManager {
         participants: this.getVoiceParticipantList(roomId)
       });
 
-      // Emit current video call participants directly to the reconnecting socket
-      socket.emit(SOCKET_EVENTS.VIDEO_CALL_USERS, {
-        participants: this.getVideoParticipantList(roomId)
-      });
-
       // Get current room state
       const messages = messageManager.getActiveMessages(roomId);
       const participantsAfter = roomManager.getRoomUsers(roomId);
@@ -1085,7 +1056,6 @@ class SocketManager {
         messages,
         participants: participantsAfter,
         voiceParticipants: this.getVoiceParticipantList(roomId),
-        videoParticipants: this.getVideoParticipantList(roomId),
         settings: {
           roomLifespanMinutes: room.settings.roomLifespanMinutes,
           autoDeleteMinutes: room.settings.autoDeleteMinutes,
@@ -1122,7 +1092,6 @@ class SocketManager {
       if (socketInfo) {
         const { roomId, userId: roomUserId } = socketInfo;
         this.removeVoiceParticipant(io, roomId, roomUserId);
-        this.removeVideoParticipant(io, roomId, roomUserId);
 
         console.log(`[Socket] User ${roomUserId} disconnected temporarily from room ${roomId}. Starting grace period.`);
 
@@ -1344,106 +1313,6 @@ class SocketManager {
       console.error('[Socket] Error leaving voice call:', error);
     }
   }
-
-  // ---------- Video call roster (media runs through LiveKit; this only tracks who joined) ----------
-
-  getVideoRoom(roomId) {
-    if (!this.videoParticipants.has(roomId)) {
-      this.videoParticipants.set(roomId, new Map());
-    }
-    return this.videoParticipants.get(roomId);
-  }
-
-  getVideoParticipantList(roomId) {
-    return Array.from(this.getVideoRoom(roomId).values());
-  }
-
-  removeVideoParticipant(io, roomId, roomUserId) {
-    const videoRoom = this.videoParticipants.get(roomId);
-    if (!videoRoom || !videoRoom.has(roomUserId)) return;
-
-    const participant = videoRoom.get(roomUserId);
-    videoRoom.delete(roomUserId);
-
-    const participants = Array.from(videoRoom.values());
-
-    io.to(roomId).emit(SOCKET_EVENTS.VIDEO_CALL_USER_LEFT, {
-      roomUserId,
-      displayName: participant.displayName,
-      participants
-    });
-
-    if (videoRoom.size === 0) {
-      this.videoParticipants.delete(roomId);
-    }
-  }
-
-  handleVideoCallJoin(io, socket, data = {}, callback) {
-    try {
-      const socketInfo = roomManager.getSocketInfo(socket.id);
-      if (!socketInfo) {
-        if (callback) callback({ error: 'UNAUTHORIZED_MEMBER' });
-        return;
-      }
-
-      const { roomId, userId: roomUserId, displayName } = socketInfo;
-      const room = roomManager.getRoom(roomId);
-      if (!room || !roomManager.isRoomActive(roomId)) {
-        if (callback) callback({ error: 'ROOM_NOT_FOUND' });
-        return;
-      }
-
-      const videoRoom = this.getVideoRoom(roomId);
-      const existing = videoRoom.get(roomUserId);
-      if (!existing && videoRoom.size >= MAX_VIDEO_PARTICIPANTS) {
-        if (callback) callback({ error: 'VIDEO_CALL_FULL', maxParticipants: MAX_VIDEO_PARTICIPANTS });
-        return;
-      }
-
-      const participant = {
-        roomUserId,
-        displayName,
-        isCameraOn: !!data.isCameraOn
-      };
-
-      videoRoom.set(roomUserId, participant);
-
-      const participants = this.getVideoParticipantList(roomId);
-      if (callback) {
-        callback({
-          success: true,
-          participant,
-          participants,
-          maxParticipants: MAX_VIDEO_PARTICIPANTS
-        });
-      }
-
-      if (!existing) {
-        socket.to(roomId).emit(SOCKET_EVENTS.VIDEO_CALL_USER_JOINED, {
-          participant,
-          participants
-        });
-      } else {
-        io.to(roomId).emit(SOCKET_EVENTS.VIDEO_CALL_USERS, {
-          participants
-        });
-      }
-    } catch (error) {
-      console.error('[Socket] Error joining video call:', error);
-      if (callback) callback({ error: 'VIDEO_JOIN_FAILED' });
-    }
-  }
-
-  handleVideoCallLeave(io, socket) {
-    try {
-      const socketInfo = roomManager.getSocketInfo(socket.id);
-      if (!socketInfo) return;
-      this.removeVideoParticipant(io, socketInfo.roomId, socketInfo.userId);
-    } catch (error) {
-      console.error('[Socket] Error leaving video call:', error);
-    }
-  }
-
 }
 
 export default new SocketManager();

@@ -93,56 +93,6 @@ export function IconMicOff({ size = 13 }) {
   );
 }
 
-export function IconVideo({ size = 17 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" {...base}>
-      <path d="M15.5 8.5 21 5.5v13l-5.5-3" />
-      <rect x="3" y="6" width="12.5" height="12" rx="2.5" />
-    </svg>
-  );
-}
-
-export function IconVideoOff({ size = 17 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" {...base}>
-      <path d="M15.5 10.5V8.5a2.5 2.5 0 0 0-2.5-2.5H7" />
-      <path d="M3.5 7.2A2.5 2.5 0 0 0 3 8.5v7A2.5 2.5 0 0 0 5.5 18h7a2.5 2.5 0 0 0 2.4-1.8" />
-      <path d="M21 8.5v9l-5.5-3.2" />
-      <line x1="3" y1="3" x2="21" y2="21" />
-    </svg>
-  );
-}
-
-export function IconMic({ size = 17 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" {...base}>
-      <rect x="9" y="2" width="6" height="11" rx="3" />
-      <path d="M5 10a7 7 0 0 0 14 0" />
-      <line x1="12" y1="17" x2="12" y2="21" />
-      <line x1="8.5" y1="21" x2="15.5" y2="21" />
-    </svg>
-  );
-}
-
-export function IconPhoneOff({ size = 17 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" {...base}>
-      <path d="M3 10.5c5-3.5 13-3.5 18 0l-1.6 3.1-4.4-1.2v-2.2a9.6 9.6 0 0 0-6 0v2.2L4.6 13.6z" />
-    </svg>
-  );
-}
-
-export function IconSignal({ size = 15 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" {...base}>
-      <line x1="5" y1="20" x2="5" y2="16" />
-      <line x1="10" y1="20" x2="10" y2="12" />
-      <line x1="15" y1="20" x2="15" y2="8" />
-      <line x1="20" y1="20" x2="20" y2="4" />
-    </svg>
-  );
-}
-
 export function IconClock({ size = 17 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" {...base}>

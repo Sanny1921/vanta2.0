@@ -100,14 +100,7 @@ export const SOCKET_EVENTS = {
   VOICE_CALL_LEAVE: 'voice-call-leave',
   VOICE_CALL_USERS: 'voice-call-users',
   VOICE_CALL_USER_JOINED: 'voice-call-user-joined',
-  VOICE_CALL_USER_LEFT: 'voice-call-user-left',
-
-  // Video call roster (media runs through LiveKit; these events only track who joined)
-  VIDEO_CALL_JOIN: 'video-call-join',
-  VIDEO_CALL_LEAVE: 'video-call-leave',
-  VIDEO_CALL_USERS: 'video-call-users',
-  VIDEO_CALL_USER_JOINED: 'video-call-user-joined',
-  VIDEO_CALL_USER_LEFT: 'video-call-user-left'
+  VOICE_CALL_USER_LEFT: 'voice-call-user-left'
 };
 
 /**
