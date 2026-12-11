@@ -7,6 +7,7 @@ import lifecycleManager from './managers/LifecycleManager.js';
 import voiceRoutes from './routes/voiceRoutes.js';
 import imageRoutes from './routes/imageRoutes.js';
 import pushRoutes from './routes/pushRoutes.js';
+import livekitRoutes from './routes/livekitRoutes.js';
 import { clearAllVoiceFiles } from './utils/voiceCleanup.js';
 
 const PORT = process.env.PORT || 3001;
@@ -33,6 +34,9 @@ app.use('/api', imageRoutes);
 
 // Mount web push API routes
 app.use('/api', pushRoutes);
+
+// Mount video call (LiveKit) token routes
+app.use('/api', livekitRoutes);
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {

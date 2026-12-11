@@ -269,6 +269,14 @@ class SocketService {
     this.emit('voice-call-leave');
   }
 
+  joinVideoCall(data, callback) {
+    this.emit('video-call-join', data, callback);
+  }
+
+  leaveVideoCall() {
+    this.emit('video-call-leave');
+  }
+
   typingStart(data) {
     this.emit('typing-start', data);
   }
