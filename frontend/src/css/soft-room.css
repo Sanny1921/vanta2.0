@@ -57,8 +57,19 @@
   -webkit-backdrop-filter: blur(18px);
   border-bottom: 1px solid var(--soft-line);
   color: var(--soft-ink);
-  padding: 13px 22px;
+  padding: 16px 26px;
   box-shadow: none;
+}
+.room-container.soft .room-header-left {
+  gap: 14px;
+  padding-left: 2px;
+  min-width: 0;
+}
+.room-container.soft .room-name-topic {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .room-container.soft .room-title {
   color: var(--soft-ink);
@@ -123,6 +134,34 @@
 }
 .room-container.soft .message-header-info {
   gap: 7px;
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+.room-container.soft .message-body {
+  min-width: 0;
+  align-items: flex-start;
+}
+.room-container.soft .message-row.own .message-body {
+  align-items: flex-end;
+}
+.room-container.soft .message-sender-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.room-container.soft .message-timestamp,
+.room-container.soft .message-ticks,
+.room-container.soft .btn-message-reply {
+  flex: 0 0 auto;
+}
+.room-container.soft .btn-message-reply {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 2px;
 }
 .room-container.soft .message-sender-name {
   color: var(--vanta-text-secondary);
@@ -172,9 +211,13 @@
   color: rgba(255, 255, 255, 0.72) !important;
 }
 .room-container.soft .btn-message-reply {
-  color: var(--vanta-text-muted);
+  color: var(--vanta-text-secondary);
   border: 0;
   background: transparent;
+  opacity: 0.75;
+}
+.room-container.soft .message-row:hover .btn-message-reply {
+  opacity: 1;
 }
 .room-container.soft .message-row.own .btn-message-reply {
   color: rgba(255, 255, 255, 0.72);
@@ -191,13 +234,20 @@
 .room-container.soft .reaction-row {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 5px;
   flex-wrap: wrap;
+  align-self: stretch;
   margin-top: 3px;
   position: relative;
 }
 .room-container.soft .message-row.own .reaction-row {
   justify-content: flex-end;
+}
+/* the add button keeps its space but sits to the left of your own chips,
+   so the chips stay flush with the bubble edge and nothing shifts on hover */
+.room-container.soft .message-row.own .reaction-add {
+  order: -1;
 }
 .room-container.soft .reaction-emoji {
   font-family: 'Noto Color Emoji', 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', sans-serif;
@@ -655,6 +705,15 @@
   }
   .room-container.soft .message-body {
     max-width: 88%;
+  }
+  .room-container.soft .message-header-info {
+    gap: 5px;
+  }
+  .room-container.soft .btn-message-reply span {
+    display: none;
+  }
+  .room-container.soft .btn-message-reply {
+    padding: 2px 3px;
   }
   .room-container.soft .message-input-footer {
     padding: 8px 12px 12px;
