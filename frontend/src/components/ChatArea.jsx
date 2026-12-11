@@ -4,6 +4,7 @@ import { useUI } from '../context/UIContext';
 import { getAppUrl } from '../config/constants';
 import VoicePlayer from './VoicePlayer';
 import ImageMessage from './ImageMessage';
+import { IconCheck, IconChecks } from './icons';
 import '../css/ChatArea.css';
 
 export default function ChatArea({
@@ -280,7 +281,7 @@ export default function ChatArea({
                       title={msg.seenBy && msg.seenBy.length > 0 ? 'Seen' : 'Sent'}
                       aria-label={msg.seenBy && msg.seenBy.length > 0 ? 'Seen' : 'Sent'}
                     >
-                      {msg.seenBy && msg.seenBy.length > 0 ? '✓✓' : '✓'}
+                      {msg.seenBy && msg.seenBy.length > 0 ? <IconChecks /> : <IconCheck />}
                     </span>
                   )}
                   {!isRoomDeleted && onReply && (

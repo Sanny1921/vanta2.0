@@ -4,6 +4,7 @@ import { useUI } from '../context/UIContext';
 import { getAppUrl } from '../config/constants';
 import VoiceCallControls from './VoiceCallControls';
 import ThemeSwitcher from './ThemeSwitcher';
+import { IconBell, IconBellOff, IconMore } from './icons';
 import { isSoundOn, setSoundOn } from '../services/soundService';
 import '../css/RoomHeader.css';
 
@@ -124,7 +125,7 @@ export default function RoomHeader({
           aria-label={soundOn ? 'Mute message sound' : 'Unmute message sound'}
           title={soundOn ? 'Sound on' : 'Sound off'}
         >
-          {soundOn ? '🔔' : '🔕'}
+          {soundOn ? <IconBell /> : <IconBellOff />}
         </button>
 
         <ThemeSwitcher />
@@ -136,7 +137,7 @@ export default function RoomHeader({
             onClick={() => setShowDropdown(!showDropdown)}
             aria-label="Room options"
           >
-            ⋮
+            <IconMore />
           </button>
 
           {showDropdown && (

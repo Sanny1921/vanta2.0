@@ -6,6 +6,7 @@ import { useUI } from '../context/UIContext';
 import socketService from '../services/socketService';
 import { getAppUrl } from '../config/constants';
 import ThemeSwitcher from '../components/ThemeSwitcher';
+import { IconX, IconMore } from '../components/icons';
 import '../css/Home.css';
 import '../css/redesign.css';
 import '../css/redesign-room.css';
@@ -86,7 +87,7 @@ function LiveConversationDemo() {
             </button>
           </div>
           <div className="room-header-right">
-            <button className="btn-menu-trigger" disabled style={{ cursor: 'default', padding: '2px 4px', fontSize: '18px' }}>⋮</button>
+            <button className="btn-menu-trigger" disabled aria-label="Room options" style={{ cursor: 'default', padding: '2px 4px' }}><IconMore /></button>
           </div>
         </div>
       </div>
@@ -988,7 +989,7 @@ export default function Home() {
       {isCreateModalOpen && (
         <div className="modal-backdrop" onClick={closeModals}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <button className="btn-modal-close" onClick={closeModals}>✕</button>
+            <button className="btn-modal-close" onClick={closeModals} aria-label="Close"><IconX /></button>
             <form className="form-container" onSubmit={handleCreateSubmit}>
               <h2>Create a New Room</h2>
 
@@ -1095,7 +1096,7 @@ export default function Home() {
       {isJoinModalOpen && (
         <div className="modal-backdrop" onClick={closeModals}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <button className="btn-modal-close" onClick={closeModals}>✕</button>
+            <button className="btn-modal-close" onClick={closeModals} aria-label="Close"><IconX /></button>
             <form className="form-container" onSubmit={handleJoinSubmit}>
               <h2>Join a Room</h2>
 

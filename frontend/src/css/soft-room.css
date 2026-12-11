@@ -77,24 +77,40 @@
   box-shadow: none;
 }
 .room-container.soft .room-header-left {
-  gap: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   padding-left: 2px;
+  flex: 1 1 auto;
   min-width: 0;
 }
+/* room name is the primary label, the wordmark is a quiet kicker */
 .room-container.soft .room-name-topic {
-  max-width: 240px;
+  margin-left: 0;
+  max-width: min(52vw, 340px);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  color: var(--soft-ink);
+  padding: 4px 12px;
 }
 .room-container.soft .room-title {
-  color: var(--soft-ink);
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  color: var(--vanta-text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.6px;
+  line-height: 1;
+  flex: 0 0 auto;
 }
 .room-container.soft .room-title::before {
+  width: 7px;
+  height: 7px;
   background: #2FA36B;
-  box-shadow: 0 0 0 4px rgba(47, 163, 107, 0.14);
+  box-shadow: 0 0 0 3px rgba(47, 163, 107, 0.14);
   animation: none;
 }
 .room-container.soft .header-meta,
@@ -716,6 +732,25 @@
   }
   .room-container.soft .room-header {
     padding: 10px 14px;
+  }
+  .room-container.soft .room-header-left {
+    gap: 8px;
+    padding-right: 8px;
+    overflow: hidden;
+  }
+  .room-container.soft .room-title {
+    font-size: 10px;
+    letter-spacing: 1.1px;
+  }
+  .room-container.soft .room-name-topic {
+    font-size: 14px;
+    max-width: 100%;
+    flex: 0 1 auto;
+    min-width: 0;
+    padding: 3px 10px;
+  }
+  .room-container.soft .room-header-controls {
+    flex: 0 0 auto;
   }
   .room-container.soft .messages-container {
     padding: 12px 14px 4px;

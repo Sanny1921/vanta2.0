@@ -1,5 +1,6 @@
 import PropTypes from 'prop-types';
 import InviteShare from './InviteShare';
+import { IconX } from './icons';
 import { getAppUrl } from '../config/constants';
 import '../css/ParticipantList.css'; // Reuse overlay/modal styles for consistency
 
@@ -23,7 +24,7 @@ export default function RoomDetailsModal({
       <div className="participant-list-modal" onClick={(e) => e.stopPropagation()}>
         <div className="participant-list-header">
           <h2>Room Details</h2>
-          <button className="btn-close" onClick={onClose}>✕</button>
+          <button className="btn-close" onClick={onClose} aria-label="Close"><IconX /></button>
         </div>
 
         <div className="participant-list-content">

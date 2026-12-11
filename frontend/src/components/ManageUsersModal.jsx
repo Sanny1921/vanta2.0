@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import PropTypes from 'prop-types';
 import { useUI } from '../context/UIContext';
+import { IconX } from './icons';
 import '../css/ParticipantList.css';
 
 export default function ManageUsersModal({
@@ -41,7 +42,7 @@ export default function ManageUsersModal({
       <div className="participant-list-modal" onClick={(e) => e.stopPropagation()}>
         <div className="participant-list-header">
           <h2>Manage Users</h2>
-          <button type="button" className="btn-close" onClick={onClose}>✕</button>
+          <button type="button" className="btn-close" onClick={onClose} aria-label="Close"><IconX /></button>
         </div>
 
         <div className="participant-list-content">

@@ -1,5 +1,6 @@
 import PropTypes from 'prop-types';
 import '../css/ParticipantList.css';
+import { IconX, IconHeadphones, IconMicOff } from './icons';
 
 export default function ParticipantList({
   participants,
@@ -15,7 +16,7 @@ export default function ParticipantList({
       <div className="participant-list-modal" onClick={(e) => e.stopPropagation()}>
         <div className="participant-list-header">
           <h2>Participants</h2>
-          <button className="btn-close" onClick={onClose}>✕</button>
+          <button className="btn-close" onClick={onClose} aria-label="Close"><IconX /></button>
         </div>
 
         <div className="participant-list-content">
@@ -29,10 +30,10 @@ export default function ParticipantList({
                     {user.displayName}
                     {user.isHost && <span className="host-badge">(Host)</span>}
                     {voiceUser && voiceUser.isListenerOnly && (
-                      <span className="voice-status-icon" title="Listener Mode">🎧</span>
+                      <span className="voice-status-icon" title="Listener Mode"><IconHeadphones /></span>
                     )}
                     {voiceUser && voiceUser.isMuted && !voiceUser.isListenerOnly && (
-                      <span className="voice-status-icon" title="Muted">🔇</span>
+                      <span className="voice-status-icon" title="Muted"><IconMicOff /></span>
                     )}
                   </span>
                 </li>

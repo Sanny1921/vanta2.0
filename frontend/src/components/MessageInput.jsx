@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import PropTypes from 'prop-types';
 import { useUI } from '../context/UIContext';
 import '../css/MessageInput.css';
+import { IconX } from './icons';
 
 // Curated list of popular emojis with tags for search indexing
 const EMOJI_DATA = [
@@ -811,7 +812,7 @@ export default function MessageInput({
             onClick={onCancelReply}
             title="Cancel reply"
           >
-            ✕
+            <IconX size={14} />
           </button>
         </div>
       )}
