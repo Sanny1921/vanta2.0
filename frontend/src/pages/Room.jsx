@@ -5,7 +5,7 @@ import { useUI } from '../context/UIContext';
 import socketService from '../services/socketService';
 import webRTCService from '../services/WebRTCService';
 import { setupRoomPush } from '../services/pushService';
-import { SOCKET_EVENTS, SYSTEM_MESSAGE_TYPES } from '../config/constants';
+import { SOCKET_EVENTS, SYSTEM_MESSAGE_TYPES, getAppUrl } from '../config/constants';
 import ParticipantList from '../components/ParticipantList';
 import ChatArea from '../components/ChatArea';
 import MessageInput from '../components/MessageInput';
@@ -14,8 +14,10 @@ import { playMessageSound } from '../services/soundService';
 
 import RoomDetailsModal from '../components/RoomDetailsModal';
 import ManageUsersModal from '../components/ManageUsersModal';
+import RoomSidebar from '../components/RoomSidebar';
 import '../css/Room.css';
 import '../css/redesign-room.css';
+import '../css/soft-room.css';
 
 const MAX_VOICE_PARTICIPANTS = 8;
 
@@ -686,6 +688,26 @@ export default function Room() {
     });
   };
 
+  const handleCopyInvite = () => {
+    const link = `${getAppUrl()}/join/${roomId}`;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(link)
+        .then(() => showToast('Invite link copied', 'success'))
+        .catch(() => showToast('Could not copy the link', 'error'));
+    } else {
+      showToast(link, 'success');
+    }
+  };
+
+  const handleReact = useCallback((messageId, emoji) => {
+    if (!currentRoom || !messageId || !emoji) return;
+    socketService.emit(SOCKET_EVENTS.MESSAGE_REACTION, {
+      roomId: currentRoom,
+      messageId,
+      emoji
+    });
+  }, [currentRoom]);
+
   const handleRemoveUser = (targetRoomUserId, displayName) => {
     const hostAccessToken = sessionStorage.getItem('vanta_host_access_token');
     socketService.emit(SOCKET_EVENTS.KICK_USER, {
@@ -727,8 +749,9 @@ export default function Room() {
   }
 
   return (
-    <div className="room-container">
+    <div className="room-container soft">
       <div className="room-content-wrapper">
+        <div className="soft-main">
         <RoomHeader
           roomId={roomId || ''}
           totalUsers={totalUsers}
@@ -759,6 +782,7 @@ export default function Room() {
           messagesEndRef={messagesEndRef}
           roomId={roomId || ''}
           onReply={setReplyingTo}
+          onReact={handleReact}
         />
 
         {hasActivity && (
@@ -861,6 +885,20 @@ export default function Room() {
             onClose={() => setActiveModal(null)}
           />
         )}
+        </div>
+
+        <RoomSidebar
+          roomId={roomId || ''}
+          settings={roomSettings}
+          participants={participants}
+          roomUserId={roomUserId || ''}
+          isHost={isHost}
+          totalUsers={totalUsers}
+          onCopyInvite={handleCopyInvite}
+          onShowManageUsers={() => setActiveModal('manage')}
+          onShowDetails={() => setActiveModal('details')}
+          onTerminate={handleTerminateRoom}
+        />
       </div>
 
       {/* Hidden audio elements for remote voice call streams */}

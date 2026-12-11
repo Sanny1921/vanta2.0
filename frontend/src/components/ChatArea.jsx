@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { useUI } from '../context/UIContext';
 import { getAppUrl } from '../config/constants';
@@ -11,10 +12,13 @@ export default function ChatArea({
   isRoomDeleted,
   messagesEndRef,
   roomId,
-  onReply
+  onReply,
+  onReact
 }) {
+  const [pickerFor, setPickerFor] = useState(null);
+  const REACTION_EMOJI = ['🔥', '❤️', '👍', '😂', '🎯', '😍'];
   const { showToast } = useUI();
-  const hasUserMessages = messages.some(msg => msg.type === 'user' || msg.type === 'voice' || msg.type === 'image');
+  const hasUserMessages = messages.some(msg => msg.type === 'user' || msg.type === 'text' || msg.type === 'voice' || msg.type === 'image');
 
   const handleCopyLink = () => {
     const appUrl = getAppUrl();
@@ -46,6 +50,63 @@ export default function ChatArea({
         originalEl.classList.remove('highlight-flash');
       }, 1000);
     }
+  };
+
+  const renderReactions = (msg) => {
+    const reactions = Array.isArray(msg.reactions) ? msg.reactions : [];
+    const showAdd = !isRoomDeleted && typeof onReact === 'function';
+    if (reactions.length === 0 && !showAdd) return null;
+
+    return (
+      <div className="reaction-row">
+        {reactions.map((r) => {
+          const mine = Array.isArray(r.userIds) && r.userIds.includes(currentUserId);
+          return (
+            <button
+              key={r.emoji}
+              type="button"
+              className={`reaction-chip ${mine ? 'mine' : ''}`}
+              onClick={() => onReact(msg.messageId, r.emoji)}
+              title={`${r.userIds?.length || 0} reaction${(r.userIds?.length || 0) === 1 ? '' : 's'}`}
+            >
+              <span className="reaction-emoji">{r.emoji}</span>
+              <b>{r.userIds?.length || 0}</b>
+            </button>
+          );
+        })}
+
+        {showAdd && (
+          <button
+            type="button"
+            className="reaction-add"
+            onClick={() => setPickerFor(pickerFor === msg.messageId ? null : msg.messageId)}
+            title="Add a reaction"
+            aria-label="Add a reaction"
+          >
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          </button>
+        )}
+
+        {pickerFor === msg.messageId && (
+          <div className="reaction-picker">
+            {REACTION_EMOJI.map((emoji) => (
+              <button
+                key={emoji}
+                type="button"
+                onClick={() => {
+                  onReact(msg.messageId, emoji);
+                  setPickerFor(null);
+                }}
+              >
+                <span className="reaction-emoji">{emoji}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    );
   };
 
   const renderReplyPreview = (msg) => {
@@ -196,8 +257,8 @@ export default function ChatArea({
                     </button>
                   )}
                 </div>
-                {renderReplyPreview(msg)}
                 <div className="message-text-content">
+                  {renderReplyPreview(msg)}
                   {msg.type === 'voice' ? (
                     <VoicePlayer
                       src={msg.mediaUrl}
@@ -214,6 +275,7 @@ export default function ChatArea({
                     msg.content
                   )}
                 </div>
+                {renderReactions(msg)}
               </div>
             </div>
           );
@@ -239,5 +301,6 @@ ChatArea.propTypes = {
   isRoomDeleted: PropTypes.bool.isRequired,
   messagesEndRef: PropTypes.object,
   roomId: PropTypes.string.isRequired,
-  onReply: PropTypes.func
+  onReply: PropTypes.func,
+  onReact: PropTypes.func
 };

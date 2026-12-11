@@ -26,6 +26,8 @@ export const SOCKET_EVENTS = {
   MESSAGE_DELETED: 'message-deleted',
   MESSAGE_SEEN: 'message-seen',
   MESSAGE_SEEN_UPDATE: 'message-seen-update',
+  MESSAGE_REACTION: 'message-reaction',
+  MESSAGE_REACTION_UPDATE: 'message-reaction-update',
 
   // Typing indicators
   TYPING_START: 'typing-start',

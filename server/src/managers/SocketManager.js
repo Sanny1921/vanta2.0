@@ -405,7 +405,8 @@ class SocketManager {
           autoDeleteMinutes: room.settings.autoDeleteMinutes,
           maxUsers: room.settings.maxUsers,
           roomName: room.settings.roomName || null,
-          hasPassword: !!room.password
+          hasPassword: !!room.password,
+          createdAt: room.createdAt
         }
       };
       console.log(`[SyncLog] Snapshot sent to joining client:`, JSON.stringify(snapshotJoined));
@@ -556,7 +557,8 @@ class SocketManager {
           autoDeleteMinutes: room.settings.autoDeleteMinutes,
           maxUsers: room.settings.maxUsers,
           roomName: room.settings.roomName || null,
-          hasPassword: !!room.password
+          hasPassword: !!room.password,
+          createdAt: room.createdAt
         }
       };
       console.log(`[SyncLog] Snapshot sent to joining client:`, JSON.stringify(snapshotJoined));
@@ -1059,7 +1061,8 @@ class SocketManager {
           autoDeleteMinutes: room.settings.autoDeleteMinutes,
           maxUsers: room.settings.maxUsers,
           roomName: room.settings.roomName || null,
-          hasPassword: !!room.password
+          hasPassword: !!room.password,
+          createdAt: room.createdAt
         },
         reconnected: true
       };
