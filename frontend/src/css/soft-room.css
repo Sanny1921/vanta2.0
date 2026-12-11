@@ -23,7 +23,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 100vh;
+  /* visualViewport height when the browser reports it (keyboard open),
+     otherwise the dynamic viewport so the composer is never under the keyboard */
+  height: var(--visual-height, 100vh);
+  height: var(--visual-height, 100dvh);
+  min-height: 0;
 }
 
 .room-container.soft .room-content-wrapper {
@@ -32,6 +36,7 @@
   width: 100%;
   max-width: 1240px;
   height: calc(100vh - 40px);
+  height: calc(100dvh - 40px);
   max-height: 860px;
   margin: 0 auto;
   border-radius: 34px;
@@ -47,7 +52,18 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
   height: 100%;
+}
+.room-container.soft .chat-area {
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+.room-container.soft .message-input-footer {
+  flex: 0 0 auto;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
 }
 
 /* header */
@@ -693,8 +709,9 @@
   .room-container.soft .room-content-wrapper {
     border-radius: 0;
     border: 0;
-    height: 100vh;
-    max-height: none;
+    height: 100%;
+    max-height: 100%;
+    min-height: 0;
     box-shadow: none;
   }
   .room-container.soft .room-header {

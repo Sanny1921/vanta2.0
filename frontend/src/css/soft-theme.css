@@ -1,0 +1,249 @@
+/* Design 1 "Soft Light" palette for the screens outside the room:
+   landing, create/join modals and the room's empty state. */
+
+/* the app sets emerald from a higher-specificity selector, so match it */
+:root:not([data-theme="light"]):not([data-accent]),
+:root[data-theme="light"]:not([data-accent]),
+:root:not([data-theme="light"]):not([data-accent]):not([data-accent="emerald"]),
+html:not([data-theme="light"]) {
+  --vanta-accent: #C9502B;
+  --vanta-accent-hover: #B04424;
+  --vanta-accent-rgb: 201, 80, 43;
+  --vanta-gradient-start: #C9502B;
+  --vanta-bg: #F6F3EE;
+  --vanta-surface: #FFFFFF;
+  --vanta-card: #FFFFFF;
+  --vanta-input: #FFFFFF;
+  --vanta-border: #E7E0D6;
+  --vanta-text-primary: #191512;
+  --vanta-text-secondary: #5C544C;
+  --vanta-text-muted: #8B8177;
+  --vanta-navbar-bg: rgba(246, 243, 238, 0.88);
+}
+
+:root {
+  --vanta-accent: #C9502B;
+  --vanta-accent-hover: #B04424;
+  --vanta-accent-rgb: 201, 80, 43;
+  --vanta-gradient-start: #C9502B;
+  --vanta-bg: #F6F3EE;
+  --vanta-surface: #FFFFFF;
+  --vanta-card: #FFFFFF;
+  --vanta-input: #FFFFFF;
+  --vanta-border: #E7E0D6;
+  --vanta-text-primary: #191512;
+  --vanta-text-secondary: #5C544C;
+  --vanta-text-muted: #8B8177;
+  --rd-grad: linear-gradient(#C9502B, #C9502B);
+  --soft-line: #E7E0D6;
+  --soft-ink: #191512;
+  --soft-accent-soft: #FBEDE6;
+}
+
+body,
+.home-container,
+.landing-page {
+  background-color: #F6F3EE;
+  color: #191512;
+}
+
+/* ---------- landing ---------- */
+.landing-page .hero-title,
+.landing-page .hero-title .grad,
+.home-container .home-header h1 {
+  background: none !important;
+  -webkit-background-clip: initial !important;
+  background-clip: initial !important;
+  -webkit-text-fill-color: currentColor !important;
+  color: #191512 !important;
+}
+.landing-page .hero-title .grad {
+  color: #C9502B !important;
+}
+
+.landing-page .btn-hero-primary,
+.landing-page .btn-navbar-primary,
+.landing-page .btn-navbar-primary,
+.home-container .btn-primary,
+.form-container .btn-primary,
+.btn-primary {
+  background: #C9502B !important;
+  background-image: none !important;
+  border: 0 !important;
+  color: #fff !important;
+  border-radius: 12px;
+  font-weight: 600;
+  box-shadow: 0 14px 26px -18px rgba(201, 80, 43, 0.9);
+}
+.landing-page .btn-hero-primary::after {
+  display: none;
+}
+.landing-page .btn-hero-primary:hover,
+.landing-page .btn-navbar-primary:hover,
+.home-container .btn-primary:hover:not(:disabled),
+.form-container .btn-primary:hover:not(:disabled) {
+  background: #B04424 !important;
+}
+
+.landing-page .btn-hero-secondary,
+.landing-page .btn-navbar-secondary,
+.btn-secondary {
+  background: #fff !important;
+  border: 1px solid #E7E0D6 !important;
+  color: #191512 !important;
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+.landing-page .feature-card,
+.landing-page .how-step-card,
+.landing-page .usecase-card,
+.landing-page .comparison-table-wrapper,
+.landing-page .faq-list,
+.landing-page .chat-preview-card,
+.landing-page .trust-item {
+  background: #fff !important;
+  border: 1px solid #E7E0D6 !important;
+  border-radius: 20px;
+  box-shadow: 0 20px 40px -34px rgba(38, 26, 14, 0.45);
+}
+.landing-page .feature-ico {
+  background: #FBEDE6 !important;
+  color: #C9502B !important;
+}
+.landing-page .final-cta-card {
+  background: #191512 !important;
+  color: #F6F3EE;
+  border-radius: 24px;
+}
+.landing-page .hero-badge,
+.landing-page .section-label {
+  background: #fff;
+  border: 1px solid #E7E0D6;
+  color: #5C544C;
+}
+.landing-page .highlighted-cell,
+.landing-page .comparison-card-row.highlighted {
+  background: #FBEDE6 !important;
+  color: #191512;
+}
+
+/* ---------- create / join modals ---------- */
+.modal-backdrop {
+  background: rgba(25, 21, 18, 0.38);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.modal-content {
+  background: #fff !important;
+  border: 1px solid #E7E0D6 !important;
+  border-radius: 24px !important;
+  box-shadow: 0 34px 70px -40px rgba(38, 26, 14, 0.55) !important;
+}
+.modal-content .form-container {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+.modal-content h2,
+.form-container h2 {
+  color: #191512;
+}
+.form-container input,
+.form-container select,
+.form-container textarea {
+  background: #F6F3EE !important;
+  border: 1px solid #E7E0D6 !important;
+  border-radius: 12px !important;
+  color: #191512 !important;
+}
+.form-container input:focus,
+.form-container select:focus,
+.form-container textarea:focus {
+  border-color: #C9502B !important;
+  box-shadow: 0 0 0 3px rgba(201, 80, 43, 0.14) !important;
+}
+.form-container label,
+.field-help {
+  color: #5C544C;
+}
+.btn-modal-close {
+  color: #8B8177;
+}
+
+/* ---------- room empty state ---------- */
+.room-container.soft .vanta-empty-state .empty-state-card {
+  background: #fff !important;
+  border: 1px solid #E7E0D6 !important;
+  border-radius: 24px !important;
+  box-shadow: 0 30px 60px -42px rgba(38, 26, 14, 0.5) !important;
+}
+.room-container.soft .empty-card-icon {
+  background: #FBEDE6 !important;
+  color: #C9502B !important;
+}
+.room-container.soft .empty-state-card h3 {
+  color: #191512;
+}
+.room-container.soft .empty-state-card p {
+  color: #5C544C;
+}
+.room-container.soft .btn-copy-invite {
+  background: #C9502B !important;
+  background-image: none !important;
+  border: 0 !important;
+  color: #fff !important;
+  border-radius: 12px !important;
+  box-shadow: 0 14px 26px -18px rgba(201, 80, 43, 0.9) !important;
+}
+.room-container.soft .btn-copy-invite:hover {
+  background: #B04424 !important;
+}
+
+/* header sound toggle: the emoji reads yellow against cream */
+.room-container.soft .btn-sound-toggle {
+  filter: grayscale(1);
+  opacity: 0.75;
+}
+
+/* landing wash: the old design hard-coded indigo and teal glows */
+.landing-page {
+  background-color: #F6F3EE !important;
+  background-image:
+    radial-gradient(60% 50% at 85% 0%, rgba(201, 80, 43, 0.08), transparent 70%),
+    radial-gradient(50% 40% at 0% 35%, rgba(201, 80, 43, 0.05), transparent 70%),
+    radial-gradient(45% 35% at 100% 70%, rgba(25, 21, 18, 0.04), transparent 70%) !important;
+}
+.landing-page .hero-section::before,
+.landing-page .hero-section::after {
+  background: rgba(201, 80, 43, 0.18) !important;
+}
+.landing-page .check-mark,
+.landing-page .comparison-table td.check-val,
+.landing-page .chat-preview-card .preview-name,
+.landing-page .btn-composer-send {
+  color: #C9502B !important;
+}
+.landing-page .btn-composer-send {
+  background: #C9502B !important;
+  background-image: none !important;
+  color: #fff !important;
+}
+.landing-page .final-cta-card {
+  background-image: none !important;
+  background-color: #191512 !important;
+}
+.landing-page .new-vanta-footer {
+  background: #191512 !important;
+  color: #D9D2C7 !important;
+}
+
+/* Design 1 default accent: coral replaces the old emerald default.
+   An explicit purple/blue/rose pick from the theme switcher still wins. */
+html:not([data-accent="purple"]):not([data-accent="blue"]):not([data-accent="rose"]),
+html:not([data-accent="purple"]):not([data-accent="blue"]):not([data-accent="rose"]) body {
+  --vanta-accent: #C9502B !important;
+  --vanta-accent-hover: #B04424 !important;
+  --vanta-accent-rgb: 201, 80, 43 !important;
+  --vanta-gradient-start: #C9502B !important;
+}
