@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import PropTypes from 'prop-types';
 import socketService from '../services/socketService';
+import { normalizeErrorCode, ROOM_GONE_CODES } from '../utils/errors';
 import { rememberRoomSession, forgetRoomSession } from '../services/roomSession';
 import { diagLog, diagError } from '../utils/diag';
 
@@ -85,8 +86,8 @@ export const RoomProvider = ({ children }) => {
   // record it so the room screen can say so and offer a fresh join.
   const handleReconnectResult = useCallback((response) => {
     if (response && response.error) {
-      if (['ROOM_NOT_FOUND', 'ROOM_EXPIRED'].includes(response.error)) {
-        setRoomGone(response.error);
+      if (ROOM_GONE_CODES.includes(normalizeErrorCode(response.error))) {
+        setRoomGone(normalizeErrorCode(response.error));
       }
       return;
     }
@@ -182,8 +183,9 @@ export const RoomProvider = ({ children }) => {
         diagLog(`${DIAG_PREFIX} joinRoom response`, response);
         if (response.error) {
           diagError(`${DIAG_PREFIX} joinRoom failure`, response.error);
-          setError(response.error);
-          reject(response.error);
+          const code = normalizeErrorCode(response.error);
+          setError(code);
+          reject(code);
         } else if (response.requiresPassword) {
           diagLog(`${DIAG_PREFIX} joinRoom password required`, {
             roomId: data.roomId

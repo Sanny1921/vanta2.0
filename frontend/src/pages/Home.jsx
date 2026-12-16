@@ -3,6 +3,7 @@ import InviteShare from '../components/InviteShare';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useRoom } from '../context/RoomContext';
 import { useUI } from '../context/UIContext';
+import { normalizeErrorCode } from '../utils/errors';
 import socketService from '../services/socketService';
 import { getAppUrl } from '../config/constants';
 import { recallRoomSession } from '../services/roomSession';
@@ -259,6 +260,8 @@ export default function Home() {
   const { createRoom, joinRoom, setError, error } = useRoom();
   const { showToast } = useUI();
   const [loading, setLoading] = useState(false);
+  // True while we are waiting on a server that was not connected when the person submitted.
+  const [wakingServer, setWakingServer] = useState(false);
   const [createdRoomData, setCreatedRoomData] = useState(null);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -383,6 +386,7 @@ export default function Home() {
 
     try {
       diagLog(`${DIAG_PREFIX} Create request start`);
+      setWakingServer(!socketService.isConnected);
       const response = await createRoom({
         hostDisplayName: createForm.hostDisplayName,
         roomName: createForm.roomName.trim() || null,
@@ -412,6 +416,7 @@ export default function Home() {
       showToast(typeof err === 'string' ? err : 'Failed to create room', 'error');
     } finally {
       setLoading(false);
+      setWakingServer(false);
     }
   };
 
@@ -424,6 +429,10 @@ export default function Home() {
     });
     setLoading(true);
     setError(null);
+    // Read the connection state once, here: the catch needs the same value, and reading state
+    // inside the catch would still see the value from the previous render.
+    const waking = !socketService.isConnected;
+    setWakingServer(waking);
 
     try {
       diagLog(`${DIAG_PREFIX} Join request start`);
@@ -466,16 +475,23 @@ export default function Home() {
     } catch (err) {
       diagError(`${DIAG_PREFIX} Join request failure`, err);
       console.error('Failed to join room:', err);
+      const code = normalizeErrorCode(err);
       let errMsg = 'Failed to join room';
-      if (err === 'ROOM_NOT_FOUND') errMsg = 'Invalid room code';
-      else if (err === 'ROOM_EXPIRED') errMsg = 'Room has expired';
-      else if (err === 'ROOM_FULL') errMsg = 'Room is full';
-      else if (err === 'INVALID_DISPLAY_NAME') errMsg = 'Please enter a display name';
-      else if (err === 'INVALID_DATA') errMsg = 'Please fill in all fields';
-      else if (typeof err === 'string') errMsg = err;
+      if (code === 'ROOM_NOT_FOUND') {
+        errMsg = waking
+          ? 'This room no longer exists - the server restarted while you were joining. Ask for a new link, or create a room.'
+          : 'Invalid room code';
+      }
+      else if (code === 'ROOM_EXPIRED') errMsg = 'Room has expired';
+      else if (code === 'SERVER_WAKING' || code === 'NO_RESPONSE') errMsg = 'The server did not answer in time. Wait a few seconds and try again.';
+      else if (code === 'ROOM_FULL') errMsg = 'Room is full';
+      else if (code === 'INVALID_DISPLAY_NAME') errMsg = 'Please enter a display name';
+      else if (code === 'INVALID_DATA') errMsg = 'Please fill in all fields';
+      else if (code) errMsg = code.replace(/_/g, ' ').toLowerCase();
       showToast(errMsg, 'error');
     } finally {
       setLoading(false);
+      setWakingServer(false);
     }
   };
 
@@ -1140,7 +1156,7 @@ export default function Home() {
               </div>
 
               <button type="submit" className="btn-primary" disabled={loading}>
-                {loading ? 'Creating...' : 'Create Room'}
+                {loading ? (wakingServer ? 'Waking the server...' : 'Creating...') : 'Create Room'}
               </button>
             </form>
           </div>
@@ -1227,7 +1243,7 @@ export default function Home() {
               </div>
 
               <button type="submit" className="btn-primary" disabled={loading}>
-                {loading ? 'Joining...' : 'Join Room'}
+                {loading ? (wakingServer ? 'Waking the server...' : 'Joining...') : 'Join Room'}
               </button>
             </form>
           </div>

@@ -1,8 +1,12 @@
 import { io } from 'socket.io-client';
 import { diagLog, diagError } from '../utils/diag';
+import { normalizeErrorCode, ROOM_GONE_CODES } from '../utils/errors';
 
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || import.meta.env.VITE_API_URL || window.location.origin;
 const DIAG_PREFIX = '[Diag][SocketService]';
+// A cold start on the free plan takes up to about a minute; give the wake that long before
+// telling the person the request did not land.
+const SLOW_REQUEST_TIMEOUT_MS = 60000;
 
 class SocketService {
   constructor() {
@@ -130,7 +134,7 @@ class SocketService {
       if (response.error) {
         console.error('[Socket] Auto-reconnect failed:', response.error);
         // If room is gone, clear session
-        if (['ROOM_NOT_FOUND', 'ROOM_EXPIRED'].includes(response.error)) {
+        if (ROOM_GONE_CODES.includes(normalizeErrorCode(response.error))) {
           sessionStorage.removeItem('vanta_room_id');
           sessionStorage.removeItem('vanta_room_user_id');
           sessionStorage.removeItem('vanta_display_name');
@@ -170,8 +174,9 @@ class SocketService {
     }
   }
 
-  emit(event, data, callback) {
+  emit(event, data, callback, options = {}) {
     const startedAt = Date.now();
+    const timeoutMs = options.timeoutMs || 0;
     diagLog(`${DIAG_PREFIX} emit start`, {
       event,
       hasSocket: !!this.socket,
@@ -183,15 +188,32 @@ class SocketService {
     });
 
     if (this.socket) {
+      // A sleeping server (Render free plan) buffers the packet and answers only once it has
+      // woken. Without a timeout the caller's promise never settles and the screen sits on a
+      // spinner that never ends, so say plainly when it has taken too long.
+      let settled = false;
+      let timer = null;
+      const finish = (...args) => {
+        if (settled) return;
+        settled = true;
+        if (timer) clearTimeout(timer);
+        if (callback) {
+          callback(...args);
+        }
+      };
+      if (timeoutMs > 0) {
+        timer = setTimeout(() => {
+          diagError(`${DIAG_PREFIX} emit timeout`, { event, timeoutMs });
+          finish({ error: this.isConnected ? 'NO_RESPONSE' : 'SERVER_WAKING' });
+        }, timeoutMs);
+      }
       this.socket.emit(event, data, (...args) => {
         diagLog(`${DIAG_PREFIX} emit ack`, {
           event,
           elapsedMs: Date.now() - startedAt,
           args
         });
-        if (callback) {
-          callback(...args);
-        }
+        finish(...args);
       });
     } else {
       diagError(`${DIAG_PREFIX} emit dropped: socket is not initialized`, {
@@ -226,16 +248,16 @@ class SocketService {
   // Room operations
   createRoom(data, callback) {
     diagLog(`${DIAG_PREFIX} createRoom request start`, data);
-    this.emit('create-room', data, callback);
+    this.emit('create-room', data, callback, { timeoutMs: SLOW_REQUEST_TIMEOUT_MS });
   }
 
   joinRoom(data, callback) {
     diagLog(`${DIAG_PREFIX} joinRoom request start`, data);
-    this.emit('join-room', data, callback);
+    this.emit('join-room', data, callback, { timeoutMs: SLOW_REQUEST_TIMEOUT_MS });
   }
 
   verifyPassword(data, callback) {
-    this.emit('verify-password', data, callback);
+    this.emit('verify-password', data, callback, { timeoutMs: SLOW_REQUEST_TIMEOUT_MS });
   }
 
   reconnectRoom(data, callback) {
