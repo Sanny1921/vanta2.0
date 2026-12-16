@@ -9,6 +9,7 @@ import roomManager from './RoomManager.js';
 import messageManager from './MessageManager.js';
 import lifecycleManager from './LifecycleManager.js';
 import { notifyRoomMessage } from '../utils/pushService.js';
+import store from '../store/redisStore.js';
 
 // Wrong-password tracking per room: roomId -> { fails: [timestamps], lockedUntil }
 const passwordFailures = new Map();
@@ -150,6 +151,12 @@ class SocketManager {
    * Handle room creation
    */
   handleCreateRoom(io, socket, data, callback) {
+    if (!store.isReady()) {
+      console.error('[Socket] create-room refused: Redis is not reachable, so the room could not be kept alive');
+      callback({ error: 'SERVICE_UNAVAILABLE' });
+      return;
+    }
+
     let creationResult = null;
     try {
       const originalCallback = callback;
@@ -300,6 +307,12 @@ class SocketManager {
    * Handle room joining
    */
   handleJoinRoom(io, socket, data, callback) {
+    if (!store.isReady()) {
+      console.error('[Socket] join-room refused: Redis is not reachable, so the room cannot be verified');
+      callback({ error: 'SERVICE_UNAVAILABLE' });
+      return;
+    }
+
     try {
       const originalCallback = callback;
       callback = (response) => {
@@ -455,6 +468,11 @@ class SocketManager {
    * Handle password verification
    */
   handleVerifyPassword(io, socket, data, callback) {
+    if (!store.isReady()) {
+      callback({ error: 'SERVICE_UNAVAILABLE' });
+      return;
+    }
+
     try {
       const { roomId, displayName, password, roomUserId, hostAccessToken } = data;
 
@@ -996,6 +1014,11 @@ class SocketManager {
    * Handle reconnect-room (mid-session Socket.IO reconnect)
    */
   handleReconnectRoom(io, socket, data, callback) {
+    if (!store.isReady()) {
+      callback({ error: 'SERVICE_UNAVAILABLE' });
+      return;
+    }
+
     try {
       const { roomId, roomUserId, hostAccessToken, displayName } = data;
 

@@ -1,5 +1,6 @@
 import express from 'express';
 import roomManager from '../managers/RoomManager.js';
+import store from '../store/redisStore.js';
 
 const router = express.Router();
 
@@ -11,6 +12,18 @@ const router = express.Router();
 router.get('/rooms/:roomId', (req, res) => {
   try {
     const roomId = String(req.params.roomId || '').toUpperCase();
+
+    // Without Redis we cannot say whether a room exists, and guessing would be a lie.
+    if (!store.isReady()) {
+      return res.status(503).json({
+        found: false,
+        active: false,
+        hasPassword: false,
+        roomName: '',
+        unavailable: true
+      });
+    }
+
     const room = roomManager.getRoom(roomId);
 
     if (!room) {

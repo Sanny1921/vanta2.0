@@ -74,8 +74,9 @@ class LifecycleManager {
       }
     }
 
-    // Rule 3: Delete room when lifespan expires
-    if (now - room.createdAt > room.roomLifespanMs) {
+    // Rule 3: Delete room when the lifespan that started at the first join runs out.
+    // Redis expires the room's keys at the same moment; this is the in-process notification.
+    if (room.lifespanStartedAt && now - room.lifespanStartedAt > room.roomLifespanMs) {
       this.terminateRoom(io, roomId, 'lifespan_expired');
       return;
     }

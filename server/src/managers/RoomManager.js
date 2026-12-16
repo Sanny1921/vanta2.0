@@ -1,5 +1,6 @@
 import { generateId, generateRoomUrl, getCurrentTimestamp, hashPassword } from '../utils/helpers.js';
-import { DEFAULT_ROOM_SETTINGS, ALLOWED_LIFESPAN_MINUTES, ALLOWED_AUTO_DELETE_MINUTES, ROOM_LIMITS } from '../config/constants.js';
+import { DEFAULT_ROOM_SETTINGS, ALLOWED_LIFESPAN_MINUTES, ALLOWED_AUTO_DELETE_MINUTES, ROOM_LIMITS, ROOM_LIFECYCLE } from '../config/constants.js';
+import { store } from '../store/redisStore.js';
 
 class RoomManager {
   constructor() {
@@ -52,6 +53,8 @@ class RoomManager {
       hostDisplayName,
       hostAccessToken,
       createdAt,
+      // The lifespan clock starts at the first actual join, not at creation.
+      lifespanStartedAt: null,
       roomLifespanMs: settings.roomLifespanMinutes * 60 * 1000,
       autoDeleteMs: settings.autoDeleteMinutes * 60 * 1000,
       maxUsers: settings.maxUsers,
@@ -71,6 +74,8 @@ class RoomManager {
     this.rooms.set(roomId, room);
     this.roomUsers.set(roomId, [hostUser]);
     this.socketMap.set(hostId, { roomId, userId: hostUserId, displayName: hostDisplayName });
+
+    store.createRoomRecord(room, [hostUser]);
 
     return {
       roomId,
@@ -96,6 +101,7 @@ class RoomManager {
     if (room) {
       room.password = password ? hashPassword(password) : null;
       room.settings.hasPassword = !!password;
+      store.saveRoom(room);
       return true;
     }
     return false;
@@ -115,16 +121,15 @@ class RoomManager {
     const room = this.rooms.get(roomId);
     if (!room) return false;
 
-    const createdAt = room.createdAt;
-    const roomLifespanMs = room.roomLifespanMs;
     const now = getCurrentTimestamp();
 
-    // Check if room has expired
-    if (now - createdAt > roomLifespanMs) {
-      return false;
+    // Nobody has joined yet: the room only lives through the empty-room window.
+    if (!room.lifespanStartedAt) {
+      return now - room.createdAt <= ROOM_LIFECYCLE.emptyRoomTimeoutMs;
     }
 
-    return true;
+    // The lifespan clock runs from the first join.
+    return now - room.lifespanStartedAt <= room.roomLifespanMs;
   }
 
   /**
@@ -179,6 +184,9 @@ class RoomManager {
 
       console.log(`[RoomManager] Restored session for ${displayName} (ID: ${roomUserId}, Host: ${isHost})`);
 
+      store.saveRoom(room);
+      store.saveUsers(room, users);
+
       return {
         roomUserId,
         displayName: user.displayName,
@@ -212,6 +220,14 @@ class RoomManager {
     this.roomUsers.set(roomId, users);
     this.socketMap.set(socketId, { roomId, userId: actualUserId, displayName });
 
+    // First person in the room: this is when the room's lifespan starts.
+    if (!room.lifespanStartedAt) {
+      room.lifespanStartedAt = getCurrentTimestamp();
+    }
+
+    store.saveRoom(room);
+    store.saveUsers(room, users);
+
     return {
       roomUserId: actualUserId,
       displayName,
@@ -235,6 +251,13 @@ class RoomManager {
       users.splice(userIndex, 1);
       this.roomUsers.set(roomId, users);
       this.socketMap.delete(socketId);
+
+      const room = this.rooms.get(roomId);
+      if (room) {
+        store.saveRoom(room);
+        store.saveUsers(room, users);
+      }
+
       return user;
     }
     return null;
@@ -330,6 +353,7 @@ class RoomManager {
     if (room) {
       room.isTerminating = true;
       room.terminatingAt = getCurrentTimestamp();
+      store.saveRoom(room);
       return true;
     }
     return false;
@@ -341,6 +365,7 @@ class RoomManager {
   deleteRoom(roomId) {
     this.rooms.delete(roomId);
     this.roomUsers.delete(roomId);
+    store.deleteRoomRecord(roomId);
 
     // Clean up socket map
     for (const [socketId, info] of this.socketMap.entries()) {
@@ -363,6 +388,28 @@ class RoomManager {
   }
 
   /**
+   * Rebuild a room from Redis at boot.
+   * Socket ids died with the old process, so members come back as identities with an
+   * offline socket id until they reconnect and reclaim their member record.
+   */
+  restoreRoom(room, users) {
+    const restoredRoom = {
+      ...room,
+      hostId: null,
+      isTerminating: !!room.isTerminating
+    };
+    const restoredUsers = users.map((user) => ({
+      ...user,
+      socketId: `offline:${user.roomUserId}`
+    }));
+
+    this.rooms.set(restoredRoom.roomId, restoredRoom);
+    this.roomUsers.set(restoredRoom.roomId, restoredUsers);
+
+    return { room: restoredRoom, users: restoredUsers };
+  }
+
+  /**
    * Get all rooms (for debugging)
    */
   getAllRooms() {
@@ -377,7 +424,7 @@ class RoomManager {
     const expired = [];
 
     for (const [roomId, room] of this.rooms.entries()) {
-      if (now - room.createdAt > room.roomLifespanMs) {
+      if (room.lifespanStartedAt && now - room.lifespanStartedAt > room.roomLifespanMs) {
         expired.push(roomId);
       }
     }

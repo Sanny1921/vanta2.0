@@ -407,7 +407,10 @@ export default function Home() {
     } catch (err) {
       console.error(`${DIAG_PREFIX} Create request failure`, err);
       console.error('Failed to create room:', err);
-      showToast(typeof err === 'string' ? err : 'Failed to create room', 'error');
+      const createErrMsg = err === 'SERVICE_UNAVAILABLE'
+        ? 'Rooms are temporarily unavailable. Please try again in a minute.'
+        : (typeof err === 'string' ? err : 'Failed to create room');
+      showToast(createErrMsg, 'error');
     } finally {
       setLoading(false);
     }
@@ -452,6 +455,7 @@ export default function Home() {
       else if (err === 'ROOM_FULL') errMsg = 'Room is full';
       else if (err === 'INVALID_DISPLAY_NAME') errMsg = 'Please enter a display name';
       else if (err === 'INVALID_DATA') errMsg = 'Please fill in all fields';
+      else if (err === 'SERVICE_UNAVAILABLE') errMsg = 'Rooms are temporarily unavailable. Please try again in a minute.';
       else if (typeof err === 'string') errMsg = err;
       showToast(errMsg, 'error');
     } finally {
@@ -1166,7 +1170,8 @@ export default function Home() {
                   {error === 'ROOM_FULL' && 'Room is full'}
                   {error === 'INVALID_DISPLAY_NAME' && 'Please enter a display name'}
                   {error === 'INVALID_DATA' && 'Please fill in all fields'}
-                  {typeof error === 'string' && !['ROOM_NOT_FOUND', 'ROOM_EXPIRED', 'ROOM_FULL', 'INVALID_DISPLAY_NAME', 'INVALID_DATA'].includes(error) && error}
+                  {error === 'SERVICE_UNAVAILABLE' && 'Rooms are temporarily unavailable right now'}
+                  {typeof error === 'string' && !['ROOM_NOT_FOUND', 'ROOM_EXPIRED', 'ROOM_FULL', 'INVALID_DISPLAY_NAME', 'INVALID_DATA', 'SERVICE_UNAVAILABLE'].includes(error) && error}
                 </div>
               )}
 

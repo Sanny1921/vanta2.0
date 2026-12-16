@@ -1,6 +1,8 @@
 import { generateId, getCurrentTimestamp } from '../utils/helpers.js';
 import { deleteVoiceFile } from '../utils/voiceCleanup.js';
 import { deleteImageFile } from '../utils/imageCleanup.js';
+import roomManager from './RoomManager.js';
+import { store } from '../store/redisStore.js';
 
 class MessageManager {
   constructor() {
@@ -58,6 +60,7 @@ class MessageManager {
     }
 
     this.messages.get(roomId).push(message);
+    store.addMessage(roomManager.getRoom(roomId), message);
     return message;
   }
 
@@ -90,6 +93,7 @@ class MessageManager {
         if (!m.seenBy.includes(userId)) {
           m.seenBy.push(userId);
           updates.push({ messageId: m.messageId, seenBy: m.seenBy });
+          store.updateMessage(roomId, m);
         }
       }
     });
@@ -121,7 +125,10 @@ class MessageManager {
 
     let entry = message.reactions.find(r => r.emoji === emoji);
     if (!entry) {
-      if (message.reactions.length >= 6) return message.reactions;
+      if (message.reactions.length >= 6) {
+        store.updateMessage(roomId, message);
+        return message.reactions;
+      }
       entry = { emoji, userIds: [] };
       message.reactions.push(entry);
     }
@@ -133,6 +140,7 @@ class MessageManager {
     }
 
     message.reactions = message.reactions.filter(r => r.userIds.length > 0);
+    store.updateMessage(roomId, message);
     return message.reactions;
   }
 
@@ -144,6 +152,7 @@ class MessageManager {
     if (!roomMessages || roomMessages.length <= max) return [];
     const removed = roomMessages.splice(0, roomMessages.length - max);
     removed.forEach(msg => {
+      store.removeMessage(roomId, msg.messageId);
       if (msg.type === 'voice') deleteVoiceFile(roomId, msg.messageId);
       else if (msg.type === 'image') deleteImageFile(roomId, msg.messageId);
     });
@@ -167,6 +176,7 @@ class MessageManager {
         deleteImageFile(roomId, messageId);
       }
       roomMessages.splice(index, 1);
+      store.removeMessage(roomId, messageId);
       return true;
     }
     return false;
@@ -207,6 +217,14 @@ class MessageManager {
    */
   clearRoomMessages(roomId) {
     this.messages.delete(roomId);
+  }
+
+  /**
+   * Rebuild a room's messages from Redis at boot. Messages that already expired are
+   * gone from Redis, so they never come back.
+   */
+  restoreMessages(roomId, messages) {
+    this.messages.set(roomId, messages);
   }
 
   /**
