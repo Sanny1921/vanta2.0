@@ -58,7 +58,10 @@ class RoomManager {
       password: null,
       settings,
       isTerminating: false,
-      terminatingAt: null
+      terminatingAt: null,
+      // When the room last had zero members. The empty-room rule measures from here, not
+      // from createdAt, so a room that empties does not die the instant it is old.
+      emptySince: null
     };
 
     const hostUser = {
@@ -151,6 +154,22 @@ class RoomManager {
 
     const users = this.roomUsers.get(roomId) || [];
 
+    // One socket is one member. If this browser already joined this room under a different
+    // id (it came back through the join form, or rejoined as someone new), drop the old
+    // record: otherwise the person appears twice and the stale record holds a member slot
+    // for the room's whole life, because a disconnect only removes the first record it
+    // finds for that socket.
+    const keepUserId = roomUserId || null;
+    for (let i = users.length - 1; i >= 0; i -= 1) {
+      const record = users[i];
+      if (record.socketId === socketId && record.roomUserId !== keepUserId) {
+        console.log(`[RoomManager] Dropping stale member record ${record.roomUserId} for socket ${socketId}`);
+        this.clearPendingDisconnect(record.roomUserId);
+        users.splice(i, 1);
+      }
+    }
+    this.roomUsers.set(roomId, users);
+
     // Check if user is rejoining (session restoration)
     let user = null;
     if (roomUserId) {
@@ -169,6 +188,7 @@ class RoomManager {
       // Update user details
       user.socketId = socketId;
       this.socketMap.set(socketId, { roomId, userId: roomUserId, displayName: user.displayName });
+      room.emptySince = null;
 
       // Restore host privileges if they are verified
       const isHost = (roomUserId === room.hostUserId) || (hostAccessToken && hostAccessToken === room.hostAccessToken);
@@ -211,6 +231,7 @@ class RoomManager {
     users.push(newUser);
     this.roomUsers.set(roomId, users);
     this.socketMap.set(socketId, { roomId, userId: actualUserId, displayName });
+    room.emptySince = null;
 
     return {
       roomUserId: actualUserId,
@@ -235,6 +256,10 @@ class RoomManager {
       users.splice(userIndex, 1);
       this.roomUsers.set(roomId, users);
       this.socketMap.delete(socketId);
+      if (users.length === 0) {
+        const room = this.rooms.get(roomId);
+        if (room && !room.emptySince) room.emptySince = getCurrentTimestamp();
+      }
       return user;
     }
     return null;
@@ -394,7 +419,7 @@ class RoomManager {
 
     for (const [roomId, room] of this.rooms.entries()) {
       const users = this.roomUsers.get(roomId) || [];
-      if (users.length === 0 && now - room.createdAt > durationMs) {
+      if (users.length === 0 && room.emptySince && now - room.emptySince > durationMs) {
         empty.push(roomId);
       }
     }

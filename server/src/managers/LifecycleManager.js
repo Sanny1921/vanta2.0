@@ -52,12 +52,18 @@ class LifecycleManager {
     const users = roomManager.getUsersInRoom(roomId);
     const now = Date.now();
 
-    // Rule 1: Delete room if nobody joins within first 5 minutes
+    // Rule 1: delete a room nobody has been in for the empty-room timeout. Measured from
+    // when the room actually emptied (room.emptySince), not from when it was created: the
+    // old check killed any room older than five minutes within seconds of its last member
+    // dropping, so one sleeping phone took the room down for everyone.
     if (users.length === 0) {
-      if (now - room.createdAt > ROOM_LIFECYCLE.emptyRoomTimeoutMs) {
+      if (!room.emptySince) room.emptySince = now;
+      if (now - room.emptySince > ROOM_LIFECYCLE.emptyRoomTimeoutMs) {
         this.terminateRoom(io, roomId, 'empty_timeout');
         return;
       }
+    } else if (room.emptySince) {
+      room.emptySince = null;
     }
 
     // Rule 2: Delete room if only one user remains for 3 continuous minutes
