@@ -11,6 +11,7 @@ import { IconX, IconMore, IconClock } from '../components/icons';
 import '../css/Home.css';
 import '../css/redesign.css';
 import '../css/redesign-room.css';
+import { diagLog, diagError } from '../utils/diag';
 
 const DIAG_PREFIX = '[Diag][Home]';
 const API_BASE = (import.meta.env.VITE_API_URL || import.meta.env.VITE_SOCKET_URL || '').replace(/\/+$/, '');
@@ -369,7 +370,7 @@ export default function Home() {
 
   const handleCreateSubmit = async (e) => {
     e.preventDefault();
-    console.log(`${DIAG_PREFIX} Create button click`, {
+    diagLog(`${DIAG_PREFIX} Create button click`, {
       form: {
         ...createForm,
         password: createForm.password ? '[present]' : null
@@ -381,7 +382,7 @@ export default function Home() {
     setError(null);
 
     try {
-      console.log(`${DIAG_PREFIX} Create request start`);
+      diagLog(`${DIAG_PREFIX} Create request start`);
       const response = await createRoom({
         hostDisplayName: createForm.hostDisplayName,
         roomName: createForm.roomName.trim() || null,
@@ -390,7 +391,7 @@ export default function Home() {
         memberLimit: parseInt(createForm.memberLimit) || 5,
         password: createForm.password || null
       });
-      console.log(`${DIAG_PREFIX} Create request success`, response);
+      diagLog(`${DIAG_PREFIX} Create request success`, response);
 
       // Close create modal and show details screen
       setIsCreateModalOpen(false);
@@ -406,7 +407,7 @@ export default function Home() {
       });
       showToast('Room created successfully!', 'success');
     } catch (err) {
-      console.error(`${DIAG_PREFIX} Create request failure`, err);
+      diagError(`${DIAG_PREFIX} Create request failure`, err);
       console.error('Failed to create room:', err);
       showToast(typeof err === 'string' ? err : 'Failed to create room', 'error');
     } finally {
@@ -416,7 +417,7 @@ export default function Home() {
 
   const handleJoinSubmit = async (e) => {
     e.preventDefault();
-    console.log(`${DIAG_PREFIX} Join button click`, {
+    diagLog(`${DIAG_PREFIX} Join button click`, {
       form: joinForm,
       socketConnected: socketService.socket?.connected || false,
       socketId: socketService.socket?.id || null
@@ -425,7 +426,7 @@ export default function Home() {
     setError(null);
 
     try {
-      console.log(`${DIAG_PREFIX} Join request start`);
+      diagLog(`${DIAG_PREFIX} Join request start`);
       const code = joinForm.roomId.toUpperCase();
       const typedName = joinForm.displayName.trim();
       const cachedRoomId = sessionStorage.getItem('vanta_room_id');
@@ -448,7 +449,7 @@ export default function Home() {
           ? sessionStorage.getItem('vanta_host_access_token')
           : null
       });
-      console.log(`${DIAG_PREFIX} Join request success`, response);
+      diagLog(`${DIAG_PREFIX} Join request success`, response);
 
       // Close modal on successful transition
       setIsJoinModalOpen(false);
@@ -463,7 +464,7 @@ export default function Home() {
         navigate(`/room/${joinForm.roomId.toUpperCase()}`);
       }
     } catch (err) {
-      console.error(`${DIAG_PREFIX} Join request failure`, err);
+      diagError(`${DIAG_PREFIX} Join request failure`, err);
       console.error('Failed to join room:', err);
       let errMsg = 'Failed to join room';
       if (err === 'ROOM_NOT_FOUND') errMsg = 'Invalid room code';

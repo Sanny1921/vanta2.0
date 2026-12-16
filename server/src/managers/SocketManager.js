@@ -9,6 +9,7 @@ import roomManager from './RoomManager.js';
 import messageManager from './MessageManager.js';
 import lifecycleManager from './LifecycleManager.js';
 import { notifyRoomMessage } from '../utils/pushService.js';
+import { diagLog, diagError } from '../utils/diag.js';
 
 // Wrong-password tracking per room: roomId -> { fails: [timestamps], lockedUntil }
 const passwordFailures = new Map();
@@ -48,7 +49,7 @@ class SocketManager {
   setupSocketEvents(io) {
     io.on('connection', (socket) => {
       console.log(`[Socket] User connected: ${socket.id}`);
-      console.log(`${DIAG_PREFIX} socket connected`, {
+      diagLog(`${DIAG_PREFIX} socket connected`, {
         socketId: socket.id,
         address: socket.handshake.address,
         origin: socket.handshake.headers.origin,
@@ -154,13 +155,13 @@ class SocketManager {
     try {
       const originalCallback = callback;
       callback = (response) => {
-        console.log(`${DIAG_PREFIX} create-room callback response`, {
+        diagLog(`${DIAG_PREFIX} create-room callback response`, {
           socketId: socket.id,
           response
         });
         originalCallback(response);
       };
-      console.log(`${DIAG_PREFIX} create-room handler start`, {
+      diagLog(`${DIAG_PREFIX} create-room handler start`, {
         socketId: socket.id,
         connected: socket.connected,
         origin: socket.handshake.headers.origin,
@@ -254,7 +255,7 @@ class SocketManager {
           hasPassword: !!password
         }
       });
-      console.log(`${DIAG_PREFIX} create-room callback success`, {
+      diagLog(`${DIAG_PREFIX} create-room callback success`, {
         socketId: socket.id,
         roomId: creationResult.roomId,
         roomUserId: joinResult.roomUserId
@@ -278,7 +279,7 @@ class SocketManager {
         totalUsers: roomManager.getRoomUserCount(creationResult.roomId)
       });
     } catch (error) {
-      console.error(`${DIAG_PREFIX} create-room handler failure`, {
+      diagError(`${DIAG_PREFIX} create-room handler failure`, {
         socketId: socket.id,
         error: error.message,
         stack: error.stack
@@ -303,13 +304,13 @@ class SocketManager {
     try {
       const originalCallback = callback;
       callback = (response) => {
-        console.log(`${DIAG_PREFIX} join-room callback response`, {
+        diagLog(`${DIAG_PREFIX} join-room callback response`, {
           socketId: socket.id,
           response
         });
         originalCallback(response);
       };
-      console.log(`${DIAG_PREFIX} join-room handler start`, {
+      diagLog(`${DIAG_PREFIX} join-room handler start`, {
         socketId: socket.id,
         connected: socket.connected,
         origin: socket.handshake.headers.origin,
@@ -411,7 +412,7 @@ class SocketManager {
       };
       console.log(`[SyncLog] Snapshot sent to joining client:`, JSON.stringify(snapshotJoined));
       callback(snapshotJoined);
-      console.log(`${DIAG_PREFIX} join-room callback success`, {
+      diagLog(`${DIAG_PREFIX} join-room callback success`, {
         socketId: socket.id,
         roomId,
         roomUserId: joinResult.roomUserId,
@@ -441,7 +442,7 @@ class SocketManager {
       console.log(`[SyncLog] Snapshot sent to existing clients:`, JSON.stringify(snapshotExisting));
       io.to(roomId).emit(SOCKET_EVENTS.ROOM_USERS_UPDATED, snapshotExisting);
     } catch (error) {
-      console.error(`${DIAG_PREFIX} join-room handler failure`, {
+      diagError(`${DIAG_PREFIX} join-room handler failure`, {
         socketId: socket.id,
         error: error.message,
         stack: error.stack

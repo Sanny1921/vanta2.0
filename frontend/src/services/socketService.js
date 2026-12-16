@@ -1,4 +1,5 @@
 import { io } from 'socket.io-client';
+import { diagLog, diagError } from '../utils/diag';
 
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || import.meta.env.VITE_API_URL || window.location.origin;
 const DIAG_PREFIX = '[Diag][SocketService]';
@@ -13,7 +14,7 @@ class SocketService {
   }
 
   connect() {
-    console.log(`${DIAG_PREFIX} connect() called`, {
+    diagLog(`${DIAG_PREFIX} connect() called`, {
       hasExistingSocket: !!this.socket,
       socketUrl: SOCKET_URL,
       viteSocketUrl: import.meta.env.VITE_SOCKET_URL || null,
@@ -24,7 +25,7 @@ class SocketService {
     });
 
     if (this.socket) {
-      console.log(`${DIAG_PREFIX} Reusing existing socket`, {
+      diagLog(`${DIAG_PREFIX} Reusing existing socket`, {
         socketId: this.socket.id,
         connected: this.socket.connected,
         transport: this.socket.io?.engine?.transport?.name || null
@@ -46,7 +47,7 @@ class SocketService {
 
     this.socket.on('connect', () => {
       console.log('[Socket] Connected:', this.socket.id);
-      console.log(`${DIAG_PREFIX} connect success`, {
+      diagLog(`${DIAG_PREFIX} connect success`, {
         socketId: this.socket.id,
         connected: this.socket.connected,
         transport: this.socket.io?.engine?.transport?.name || null,
@@ -63,7 +64,7 @@ class SocketService {
 
     this.socket.on('disconnect', (reason) => {
       console.log('[Socket] Disconnected:', reason);
-      console.log(`${DIAG_PREFIX} disconnect`, {
+      diagLog(`${DIAG_PREFIX} disconnect`, {
         reason,
         socketId: this.socket?.id,
         socketUrl: SOCKET_URL
@@ -75,11 +76,11 @@ class SocketService {
 
     this.socket.on('error', (error) => {
       console.error('[Socket] Error:', error);
-      console.error(`${DIAG_PREFIX} socket error`, error);
+      diagError(`${DIAG_PREFIX} socket error`, error);
     });
 
     this.socket.on('connect_error', (error) => {
-      console.error(`${DIAG_PREFIX} connect_error`, {
+      diagError(`${DIAG_PREFIX} connect_error`, {
         message: error.message,
         description: error.description,
         context: error.context,
@@ -89,14 +90,14 @@ class SocketService {
     });
 
     this.socket.io.on('reconnect_attempt', (attempt) => {
-      console.log(`${DIAG_PREFIX} reconnect_attempt`, {
+      diagLog(`${DIAG_PREFIX} reconnect_attempt`, {
         attempt,
         socketUrl: SOCKET_URL
       });
     });
 
     this.socket.io.on('reconnect_failed', () => {
-      console.error(`${DIAG_PREFIX} reconnect_failed`, {
+      diagError(`${DIAG_PREFIX} reconnect_failed`, {
         socketUrl: SOCKET_URL
       });
     });
@@ -171,7 +172,7 @@ class SocketService {
 
   emit(event, data, callback) {
     const startedAt = Date.now();
-    console.log(`${DIAG_PREFIX} emit start`, {
+    diagLog(`${DIAG_PREFIX} emit start`, {
       event,
       hasSocket: !!this.socket,
       isConnected: this.isConnected,
@@ -183,7 +184,7 @@ class SocketService {
 
     if (this.socket) {
       this.socket.emit(event, data, (...args) => {
-        console.log(`${DIAG_PREFIX} emit ack`, {
+        diagLog(`${DIAG_PREFIX} emit ack`, {
           event,
           elapsedMs: Date.now() - startedAt,
           args
@@ -193,7 +194,7 @@ class SocketService {
         }
       });
     } else {
-      console.error(`${DIAG_PREFIX} emit dropped: socket is not initialized`, {
+      diagError(`${DIAG_PREFIX} emit dropped: socket is not initialized`, {
         event,
         data
       });
@@ -224,12 +225,12 @@ class SocketService {
 
   // Room operations
   createRoom(data, callback) {
-    console.log(`${DIAG_PREFIX} createRoom request start`, data);
+    diagLog(`${DIAG_PREFIX} createRoom request start`, data);
     this.emit('create-room', data, callback);
   }
 
   joinRoom(data, callback) {
-    console.log(`${DIAG_PREFIX} joinRoom request start`, data);
+    diagLog(`${DIAG_PREFIX} joinRoom request start`, data);
     this.emit('join-room', data, callback);
   }
 

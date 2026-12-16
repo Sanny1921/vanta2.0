@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useCallback, useEffect } from 'rea
 import PropTypes from 'prop-types';
 import socketService from '../services/socketService';
 import { rememberRoomSession, forgetRoomSession } from '../services/roomSession';
+import { diagLog, diagError } from '../utils/diag';
 
 const RoomContext = createContext();
 const DIAG_PREFIX = '[Diag][RoomContext]';
@@ -26,6 +27,8 @@ export const RoomProvider = ({ children }) => {
   const [messages, setMessages] = useState([]);
   const [totalUsers, setTotalUsers] = useState(0);
   const [roomSettings, setRoomSettings] = useState(null);
+  // Set when the server says the room we were in is gone (restart, spin-down, expiry).
+  const [roomGone, setRoomGone] = useState(null);
 
   // UI state
   const [loading, setLoading] = useState(false);
@@ -78,14 +81,28 @@ export const RoomProvider = ({ children }) => {
     }
   }, []);
 
+  // A room the server no longer knows about must never look like a live call:
+  // record it so the room screen can say so and offer a fresh join.
+  const handleReconnectResult = useCallback((response) => {
+    if (response && response.error) {
+      if (['ROOM_NOT_FOUND', 'ROOM_EXPIRED'].includes(response.error)) {
+        setRoomGone(response.error);
+      }
+      return;
+    }
+    applySnapshot(response);
+  }, [applySnapshot]);
+
+  const clearRoomGone = useCallback(() => setRoomGone(null), []);
+
   // Listen for mid-session Socket.IO auto-reconnects
   useEffect(() => {
-    socketService.onReconnect(applySnapshot);
+    socketService.onReconnect(handleReconnectResult);
 
     return () => {
       socketService.offReconnect();
     };
-  }, [applySnapshot]);
+  }, [handleReconnectResult]);
 
   // Ask the server for a fresh snapshot (used when a suspended tab comes back)
   const resyncRoom = useCallback(() => {
@@ -116,12 +133,12 @@ export const RoomProvider = ({ children }) => {
 
   // Room lifecycle
   const createRoom = useCallback((data) => {
-    console.log(`${DIAG_PREFIX} createRoom start`, data);
+    diagLog(`${DIAG_PREFIX} createRoom start`, data);
     return new Promise((resolve, reject) => {
       socketService.createRoom(data, (response) => {
-        console.log(`${DIAG_PREFIX} createRoom response`, response);
+        diagLog(`${DIAG_PREFIX} createRoom response`, response);
         if (response.error) {
-          console.error(`${DIAG_PREFIX} createRoom failure`, response.error);
+          diagError(`${DIAG_PREFIX} createRoom failure`, response.error);
           setError(response.error);
           reject(response.error);
         } else {
@@ -147,7 +164,7 @@ export const RoomProvider = ({ children }) => {
             displayName: data.hostDisplayName
           });
 
-          console.log(`${DIAG_PREFIX} createRoom success`, {
+          diagLog(`${DIAG_PREFIX} createRoom success`, {
             roomId: response.roomId,
             roomUserId: response.roomUserId,
             settings: response.settings
@@ -159,16 +176,16 @@ export const RoomProvider = ({ children }) => {
   }, []);
 
   const joinRoom = useCallback((data) => {
-    console.log(`${DIAG_PREFIX} joinRoom start`, data);
+    diagLog(`${DIAG_PREFIX} joinRoom start`, data);
     return new Promise((resolve, reject) => {
       socketService.joinRoom(data, (response) => {
-        console.log(`${DIAG_PREFIX} joinRoom response`, response);
+        diagLog(`${DIAG_PREFIX} joinRoom response`, response);
         if (response.error) {
-          console.error(`${DIAG_PREFIX} joinRoom failure`, response.error);
+          diagError(`${DIAG_PREFIX} joinRoom failure`, response.error);
           setError(response.error);
           reject(response.error);
         } else if (response.requiresPassword) {
-          console.log(`${DIAG_PREFIX} joinRoom password required`, {
+          diagLog(`${DIAG_PREFIX} joinRoom password required`, {
             roomId: data.roomId
           });
           resolve({ requiresPassword: true });
@@ -201,7 +218,7 @@ export const RoomProvider = ({ children }) => {
             displayName: response.displayName || data.displayName
           });
 
-          console.log(`${DIAG_PREFIX} joinRoom success`, {
+          diagLog(`${DIAG_PREFIX} joinRoom success`, {
             roomId: response.roomId,
             roomUserId: response.roomUserId,
             totalUsers: uniqueParticipants.length
@@ -467,6 +484,8 @@ export const RoomProvider = ({ children }) => {
     addRecordingUser,
     removeRecordingUser,
     clearRoom,
+    roomGone,
+    clearRoomGone,
 
     // Utilities
     setLoading,

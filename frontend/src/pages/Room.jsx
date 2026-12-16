@@ -33,6 +33,8 @@ export default function Room() {
   const { showConfirm, showToast } = useUI();
   const {
     currentRoom,
+    roomGone,
+    clearRoomGone,
     roomUserId,
     displayName,
     isHost,
@@ -60,6 +62,15 @@ export default function Room() {
     addRecordingUser,
     removeRecordingUser
   } = useRoom();
+
+  // The room is gone on the server (restart or expiry): say it plainly and send the person
+  // back for a fresh start instead of leaving a call on screen that looks connected and carries nothing.
+  useEffect(() => {
+    if (!roomGone) return;
+    showToast('This room no longer exists - the server restarted. Create a new room or join again.', 'error', 9000);
+    clearRoomGone();
+    navigate('/', { replace: true });
+  }, [roomGone, clearRoomGone, showToast, navigate]);
 
   const [activeModal, setActiveModal] = useState(null); // 'participants' | 'details' | 'manage' | null
   const [roomDeleted, setRoomDeleted] = useState(false);
