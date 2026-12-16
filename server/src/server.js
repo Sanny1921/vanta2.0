@@ -7,6 +7,7 @@ import lifecycleManager from './managers/LifecycleManager.js';
 import voiceRoutes from './routes/voiceRoutes.js';
 import imageRoutes from './routes/imageRoutes.js';
 import pushRoutes from './routes/pushRoutes.js';
+import turnRoutes from './routes/turnRoutes.js';
 import roomRoutes from './routes/roomRoutes.js';
 import { clearAllVoiceFiles } from './utils/voiceCleanup.js';
 
@@ -34,6 +35,9 @@ app.use('/api', imageRoutes);
 
 // Mount web push API routes
 app.use('/api', pushRoutes);
+
+// TURN credentials for the voice call relay
+app.use('/api', turnRoutes);
 app.use('/api', roomRoutes);
 
 // Health check endpoint

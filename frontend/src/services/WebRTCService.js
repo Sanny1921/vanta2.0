@@ -1,6 +1,38 @@
 import socketService from './socketService';
 import { SOCKET_EVENTS } from '../config/constants';
 
+// STUN alone can only connect peers that can reach each other. Two phones on mobile data
+// usually cannot, so the server hands out a TURN relay as well. Until the credentials
+// arrive (or if the server has no relay configured) this is the old STUN-only list.
+const STUN_ONLY = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' }
+];
+const API_BASE = (import.meta.env.VITE_API_URL || import.meta.env.VITE_SOCKET_URL || '').replace(/\/+$/, '');
+
+let iceServers = STUN_ONLY;
+let iceServersPromise = null;
+
+export const loadIceServers = () => {
+  if (iceServersPromise) return iceServersPromise;
+  iceServersPromise = (async () => {
+    try {
+      const res = await fetch(`${API_BASE}/api/turn-credentials`);
+      if (!res.ok) return iceServers;
+      const data = await res.json();
+      const relay = Array.isArray(data.iceServers) ? data.iceServers : [];
+      if (data.enabled && relay.length) {
+        iceServers = [...STUN_ONLY, ...relay];
+        console.log('[WebRTCService] Relay available for calls');
+      }
+    } catch (err) {
+      console.log('[WebRTCService] No relay credentials, calls stay peer to peer');
+    }
+    return iceServers;
+  })();
+  return iceServersPromise;
+};
+
 class WebRTCService {
   constructor() {
     this.peerConnections = new Map();
@@ -44,12 +76,7 @@ class WebRTCService {
     }
 
     console.log(`[WebRTCService] Creating RTCPeerConnection for target: ${targetRoomUserId}`);
-    const pc = new RTCPeerConnection({
-      iceServers: [
-        { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' }
-      ]
-    });
+    const pc = new RTCPeerConnection({ iceServers });
 
     // Handle ICE gathering
     pc.onicecandidate = (event) => {
@@ -288,6 +315,8 @@ class WebRTCService {
   }
 
   async startVoiceCall({ listenerOnly = false } = {}) {
+    // Make sure the relay is known before the first peer connection is built.
+    await loadIceServers();
     this.isListenerOnly = listenerOnly;
     this.isVoiceMuted = listenerOnly;
 
@@ -316,12 +345,7 @@ class WebRTCService {
     }
 
     console.log(`[WebRTC-Voice] Creating voice RTCPeerConnection for target: ${targetRoomUserId}`);
-    const pc = new RTCPeerConnection({
-      iceServers: [
-        { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' }
-      ]
-    });
+    const pc = new RTCPeerConnection({ iceServers });
 
     pc.onicecandidate = (event) => {
       if (event.candidate) {
