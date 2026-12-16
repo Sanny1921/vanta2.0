@@ -24,12 +24,32 @@ function NotificationRouter() {
   return null;
 }
 
+// Rooms and invite links are private. They share one HTML file with the landing page, so the
+// noindex has to be set per route as well as by robots.txt and the X-Robots-Tag header.
+function RobotsMeta() {
+  const location = useLocation();
+
+  useEffect(() => {
+    const privatePath = /^\/(join|room)\//i.test(location.pathname);
+    let tag = document.querySelector('meta[name="robots"]');
+    if (!tag) {
+      tag = document.createElement('meta');
+      tag.setAttribute('name', 'robots');
+      document.head.appendChild(tag);
+    }
+    tag.setAttribute('content', privatePath ? 'noindex, nofollow' : 'index, follow');
+  }, [location.pathname]);
+
+  return null;
+}
+
 function App() {
   const basename = import.meta.env.BASE_URL.replace(/\/$/, '');
 
   return (
     <BrowserRouter basename={basename}>
       <NotificationRouter />
+      <RobotsMeta />
       <RoomProvider>
         <UIProvider>
           <Routes>

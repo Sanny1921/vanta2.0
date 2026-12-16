@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+
+# Rooms and invite links are private: a shared link is for the people in it,
+# and nothing about a room belongs in a search index.
+Disallow: /join/
+Disallow: /room/
