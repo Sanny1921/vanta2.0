@@ -61,7 +61,10 @@ class RoomManager {
       terminatingAt: null,
       // When the room last had zero members. The empty-room rule measures from here, not
       // from createdAt, so a room that empties does not die the instant it is old.
-      emptySince: null
+      emptySince: null,
+      // The lifespan clock starts when the first person is actually in the room, not when
+      // the room was created: a room waiting for someone does not burn its life.
+      lifespanStartedAt: null
     };
 
     const hostUser = {
@@ -118,12 +121,12 @@ class RoomManager {
     const room = this.rooms.get(roomId);
     if (!room) return false;
 
-    const createdAt = room.createdAt;
+    const startedAt = room.lifespanStartedAt;
     const roomLifespanMs = room.roomLifespanMs;
     const now = getCurrentTimestamp();
 
-    // Check if room has expired
-    if (now - createdAt > roomLifespanMs) {
+    // Check if room has expired. No one has joined yet, so the clock has not started.
+    if (startedAt && now - startedAt > roomLifespanMs) {
       return false;
     }
 
@@ -189,6 +192,7 @@ class RoomManager {
       user.socketId = socketId;
       this.socketMap.set(socketId, { roomId, userId: roomUserId, displayName: user.displayName });
       room.emptySince = null;
+      if (!room.lifespanStartedAt) room.lifespanStartedAt = getCurrentTimestamp();
 
       // Restore host privileges if they are verified
       const isHost = (roomUserId === room.hostUserId) || (hostAccessToken && hostAccessToken === room.hostAccessToken);
@@ -232,6 +236,7 @@ class RoomManager {
     this.roomUsers.set(roomId, users);
     this.socketMap.set(socketId, { roomId, userId: actualUserId, displayName });
     room.emptySince = null;
+    if (!room.lifespanStartedAt) room.lifespanStartedAt = getCurrentTimestamp();
 
     return {
       roomUserId: actualUserId,
@@ -402,12 +407,30 @@ class RoomManager {
     const expired = [];
 
     for (const [roomId, room] of this.rooms.entries()) {
-      if (now - room.createdAt > room.roomLifespanMs) {
+      if (room.lifespanStartedAt && now - room.lifespanStartedAt > room.roomLifespanMs) {
         expired.push(roomId);
       }
     }
 
     return expired;
+  }
+
+  /**
+   * Give host to the next member in join order when the host is gone.
+   * Returns the promoted member, or null when the host is still in the room.
+   */
+  promoteNextHost(roomId) {
+    const room = this.rooms.get(roomId);
+    if (!room) return null;
+    const users = this.roomUsers.get(roomId) || [];
+    if (users.length === 0) return null;
+    if (users.some((u) => u.roomUserId === room.hostUserId)) return null;
+
+    const next = [...users].sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0))[0];
+    room.hostUserId = next.roomUserId;
+    room.hostId = next.socketId;
+    console.log(`[RoomManager] Host left room ${roomId}; ${next.displayName} is host now`);
+    return { roomUserId: next.roomUserId, displayName: next.displayName };
   }
 
   /**

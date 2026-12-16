@@ -51,6 +51,7 @@ export default function Room() {
     addTypingUser,
     removeTypingUser,
     clearRoom,
+    setIsHost,
     terminateRoom,
     leaveRoom,
     joinRoom,
@@ -400,6 +401,19 @@ export default function Room() {
         clearRoom();
         navigate('/');
       }, 3000);
+    });
+
+    socketService.on(SOCKET_EVENTS.HOST_CHANGED, (data) => {
+      if (!data || !data.roomUserId) return;
+      addMessage({
+        messageId: `sys-host-${Date.now()}`,
+        type: 'system',
+        content: data.message || `${data.displayName} is now the host`,
+        createdAt: Date.now()
+      });
+      if (data.roomUserId === roomUserIdRef.current) {
+        setIsHost(true);
+      }
     });
 
     socketService.on(SOCKET_EVENTS.KICKED_FROM_ROOM, () => {

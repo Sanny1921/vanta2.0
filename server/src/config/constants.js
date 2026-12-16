@@ -86,6 +86,9 @@ export const SOCKET_EVENTS = {
   KICK_USER: 'kick-user',
   KICKED_FROM_ROOM: 'kicked-from-room',
 
+  // Host handover
+  HOST_CHANGED: 'host-changed',
+
   // Reconnection
   RECONNECT_ROOM: 'reconnect-room',
 

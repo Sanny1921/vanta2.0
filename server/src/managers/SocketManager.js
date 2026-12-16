@@ -891,6 +891,9 @@ class SocketManager {
           totalUsers: roomManager.getRoomUserCount(roomId)
         });
 
+        // A kicked host hands the room over rather than leaving it without one.
+        this.handoverHostIfNeeded(io, roomId);
+
         if (callback) callback({ success: true });
       } else {
         if (callback) callback({ error: 'KICK_FAILED' });
@@ -986,6 +989,9 @@ class SocketManager {
           participants: roomManager.getRoomUsers(roomId),
           totalUsers: roomManager.getRoomUserCount(roomId)
         });
+
+        // The host may have been the one who left.
+        this.handoverHostIfNeeded(io, roomId);
       }
     } catch (error) {
       console.error('[Socket] Error leaving room:', error);
@@ -1083,6 +1089,24 @@ class SocketManager {
   }
 
   /**
+   * If the host is no longer in the room, the next member in join order gets host.
+   * Called after every removal so a room is never left without one.
+   */
+  handoverHostIfNeeded(io, roomId) {
+    const promoted = roomManager.promoteNextHost(roomId);
+    if (!promoted) return;
+    io.to(roomId).emit(SOCKET_EVENTS.HOST_CHANGED, {
+      roomUserId: promoted.roomUserId,
+      displayName: promoted.displayName,
+      message: `${promoted.displayName} is now the host`
+    });
+    io.to(roomId).emit(SOCKET_EVENTS.ROOM_USERS_UPDATED, {
+      participants: roomManager.getRoomUsers(roomId),
+      totalUsers: roomManager.getRoomUserCount(roomId)
+    });
+  }
+
+  /**
    * Handle disconnect
    */
   handleDisconnect(io, socket) {
@@ -1114,6 +1138,9 @@ class SocketManager {
             participants: roomManager.getRoomUsers(roomId),
             totalUsers: roomManager.getRoomUserCount(roomId)
           });
+
+          // The host may have been the one who left.
+          this.handoverHostIfNeeded(io, roomId);
         });
       }
 

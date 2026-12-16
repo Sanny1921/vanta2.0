@@ -470,7 +470,8 @@ export const RoomProvider = ({ children }) => {
 
     // Utilities
     setLoading,
-    setError
+    setError,
+    setIsHost
   };
 
   return (

@@ -80,8 +80,9 @@ class LifecycleManager {
       }
     }
 
-    // Rule 3: Delete room when lifespan expires
-    if (now - room.createdAt > room.roomLifespanMs) {
+    // Rule 3: Delete room when its lifespan expires. The clock starts at the first join, so
+    // a room waiting for someone is not burning its life.
+    if (room.lifespanStartedAt && now - room.lifespanStartedAt > room.roomLifespanMs) {
       this.terminateRoom(io, roomId, 'lifespan_expired');
       return;
     }
