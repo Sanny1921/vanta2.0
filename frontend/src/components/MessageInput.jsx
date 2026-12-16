@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import PropTypes from 'prop-types';
 import { useUI } from '../context/UIContext';
 import '../css/MessageInput.css';
-import { IconX } from './icons';
+import { IconX, IconFlipCamera } from './icons';
 
 // Curated list of popular emojis with tags for search indexing
 const EMOJI_DATA = [
@@ -298,6 +298,9 @@ export default function MessageInput({
 
   // In-chat camera states
   const [showCamera, setShowCamera] = useState(false);
+  const [cameraFacing, setCameraFacing] = useState('environment');
+  const [canFlipCamera, setCanFlipCamera] = useState(false);
+  const [isFlippingCamera, setIsFlippingCamera] = useState(false);
   const cameraStreamRef = useRef(null);
   const cameraVideoRef = useRef(null);
 
@@ -610,6 +613,20 @@ export default function MessageInput({
 
   // In-chat camera: capture goes straight into the send pipeline, so a
   // photo taken here never touches the native camera app or the gallery.
+  // Front/back flip only exists on a handheld device that reports two cameras. A laptop
+  // webcam is a single video input, and a desktop has no rear camera to turn to.
+  const cameraCanFlip = async () => {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return false;
+    const handheld = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+    if (!handheld) return false;
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      return devices.filter((device) => device.kind === 'videoinput').length > 1;
+    } catch {
+      return false;
+    }
+  };
+
   const openCamera = async () => {
     if (disabled) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -617,20 +634,52 @@ export default function MessageInput({
       return;
     }
     try {
+      const facing = 'environment';
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment' },
+        video: { facingMode: facing },
         audio: false
       });
       cameraStreamRef.current = stream;
+      setCameraFacing(facing);
       setShowCamera(true);
       setTimeout(() => {
         if (cameraVideoRef.current) {
           cameraVideoRef.current.srcObject = stream;
         }
       }, 50);
+      setCanFlipCamera(await cameraCanFlip());
     } catch (err) {
       console.error('[MessageInput] Camera error:', err);
       showToast('Could not access camera. Please allow camera permission.', 'error');
+    }
+  };
+
+  // Switch to the other camera without closing the preview. The new stream is live before
+  // the old one is released, so the preview never goes black and whatever gets captured is
+  // always the camera on screen.
+  const flipCamera = async () => {
+    if (isFlippingCamera) return;
+    const next = cameraFacing === 'environment' ? 'user' : 'environment';
+    setIsFlippingCamera(true);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: next },
+        audio: false
+      });
+      const previous = cameraStreamRef.current;
+      cameraStreamRef.current = stream;
+      setCameraFacing(next);
+      if (cameraVideoRef.current) {
+        cameraVideoRef.current.srcObject = stream;
+      }
+      if (previous) {
+        previous.getTracks().forEach((track) => track.stop());
+      }
+    } catch (err) {
+      console.error('[MessageInput] Camera flip error:', err);
+      showToast('Could not switch camera. Please try again.', 'error');
+    } finally {
+      setIsFlippingCamera(false);
     }
   };
 
@@ -639,6 +688,11 @@ export default function MessageInput({
       cameraStreamRef.current.getTracks().forEach((track) => track.stop());
       cameraStreamRef.current = null;
     }
+    if (cameraVideoRef.current) {
+      cameraVideoRef.current.srcObject = null;
+    }
+    setCanFlipCamera(false);
+    setIsFlippingCamera(false);
     setShowCamera(false);
   };
 
@@ -1069,6 +1123,18 @@ export default function MessageInput({
               <button type="button" className="btn-camera-cancel" onClick={closeCamera}>
                 Cancel
               </button>
+              {canFlipCamera && (
+                <button
+                  type="button"
+                  className="btn-camera-flip"
+                  onClick={flipCamera}
+                  disabled={isFlippingCamera}
+                  title={cameraFacing === 'environment' ? 'Switch to front camera' : 'Switch to back camera'}
+                  aria-label={cameraFacing === 'environment' ? 'Switch to front camera' : 'Switch to back camera'}
+                >
+                  <IconFlipCamera />
+                </button>
+              )}
               <button type="button" className="btn-camera-capture" onClick={capturePhoto} title="Take photo">
                 <span className="camera-capture-dot" />
               </button>

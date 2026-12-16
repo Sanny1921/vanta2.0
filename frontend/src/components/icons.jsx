@@ -101,3 +101,15 @@ export function IconClock({ size = 17 }) {
     </svg>
   );
 }
+
+export function IconFlipCamera({ size = 20 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...base}>
+      <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+      <path d="M14.6 10.6 13 9l1.6-1.6" />
+      <path d="M9.4 15.4 11 17l-1.6 1.6" />
+      <path d="M13 9a4 4 0 0 0-3.8 2.7" />
+      <path d="M11 17a4 4 0 0 0 3.8-2.7" />
+    </svg>
+  );
+}
