@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import PropTypes from 'prop-types';
 import socketService from '../services/socketService';
+import { rememberRoomSession, forgetRoomSession } from '../services/roomSession';
 
 const RoomContext = createContext();
 const DIAG_PREFIX = '[Diag][RoomContext]';
@@ -141,6 +142,10 @@ export const RoomProvider = ({ children }) => {
           sessionStorage.setItem('vanta_room_user_id', response.roomUserId);
           sessionStorage.setItem('vanta_display_name', data.hostDisplayName);
           sessionStorage.setItem('vanta_host_access_token', response.hostAccessToken);
+          rememberRoomSession(response.roomId, {
+            roomUserId: response.roomUserId,
+            displayName: data.hostDisplayName
+          });
 
           console.log(`${DIAG_PREFIX} createRoom success`, {
             roomId: response.roomId,
@@ -191,6 +196,10 @@ export const RoomProvider = ({ children }) => {
           if (data.hostAccessToken) {
             sessionStorage.setItem('vanta_host_access_token', data.hostAccessToken);
           }
+          rememberRoomSession(response.roomId, {
+            roomUserId: response.roomUserId,
+            displayName: response.displayName || data.displayName
+          });
 
           console.log(`${DIAG_PREFIX} joinRoom success`, {
             roomId: response.roomId,
@@ -232,6 +241,10 @@ export const RoomProvider = ({ children }) => {
           if (data.hostAccessToken) {
             sessionStorage.setItem('vanta_host_access_token', data.hostAccessToken);
           }
+          rememberRoomSession(response.roomId, {
+            roomUserId: response.roomUserId,
+            displayName: response.displayName || data.displayName
+          });
 
           resolve(response);
         }
@@ -252,6 +265,7 @@ export const RoomProvider = ({ children }) => {
       setError(null);
 
       // Clear sessionStorage
+      forgetRoomSession(currentRoom);
       sessionStorage.removeItem('vanta_room_id');
       sessionStorage.removeItem('vanta_room_user_id');
       sessionStorage.removeItem('vanta_display_name');
@@ -391,6 +405,7 @@ export const RoomProvider = ({ children }) => {
   }, []);
 
   const clearRoom = useCallback(() => {
+    forgetRoomSession(sessionStorage.getItem('vanta_room_id'));
     setCurrentRoom(null);
     setRoomUserId(null);
     setDisplayName('');

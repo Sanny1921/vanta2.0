@@ -57,10 +57,13 @@ export const notifyRoomMessage = (roomId, exceptUserId) => {
   }
   console.log(`[Push] Sending to ${roomSubs.size} subscriber(s) in room ${roomId}`);
 
+  // The room page, not the join page: /join is the landing form, so a tap there meant
+  // rejoining. /room restores the session the tab already has.
   const payload = JSON.stringify({
     title: 'Vanta',
     body: 'New message in your room',
-    url: `/join/${roomId}`
+    url: `/room/${roomId}`,
+    roomId
   });
 
   for (const [userId, subscription] of roomSubs.entries()) {

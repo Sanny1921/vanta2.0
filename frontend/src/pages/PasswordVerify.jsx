@@ -23,7 +23,9 @@ export default function PasswordVerify() {
       await verifyPassword({
         roomId: roomId.toUpperCase(),
         displayName,
-        password
+        password,
+        roomUserId: sessionStorage.getItem('vanta_room_user_id'),
+        hostAccessToken: sessionStorage.getItem('vanta_host_access_token')
       });
       navigate(`/room/${roomId.toUpperCase()}`);
     } catch (err) {

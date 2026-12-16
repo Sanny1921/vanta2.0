@@ -16,6 +16,7 @@ import MessageInput from '../components/MessageInput';
 import RoomHeader from '../components/RoomHeader';
 import NotificationPrompt from '../components/NotificationPrompt';
 import { playMessageSound, isSoundOn } from '../services/soundService';
+import { recallRoomSession, restoreRoomSession } from '../services/roomSession';
 
 import RoomDetailsModal from '../components/RoomDetailsModal';
 import ManageUsersModal from '../components/ManageUsersModal';
@@ -84,7 +85,10 @@ export default function Room() {
   const [rejoining, setRejoining] = useState(() => {
     const cachedRoomId = sessionStorage.getItem('vanta_room_id');
     const cachedDisplayName = sessionStorage.getItem('vanta_display_name');
-    return (!currentRoom && cachedRoomId === roomId && cachedDisplayName);
+    if (currentRoom) return false;
+    if (cachedRoomId === roomId && cachedDisplayName) return true;
+    // A notification tap can land here in a tab that has no sessionStorage yet.
+    return !!recallRoomSession(roomId);
   });
 
   useEffect(() => {
@@ -686,6 +690,10 @@ export default function Room() {
 
   // Handle session recovery and redirects
   useEffect(() => {
+    // A cold open (a tapped notification can land here) has no sessionStorage: put this
+    // device's identity for the room back so the person is restored, not duplicated.
+    restoreRoomSession(roomId);
+
     const cachedRoomId = sessionStorage.getItem('vanta_room_id');
     const cachedRoomUserId = sessionStorage.getItem('vanta_room_user_id');
     const cachedDisplayName = sessionStorage.getItem('vanta_display_name');
@@ -706,6 +714,11 @@ export default function Room() {
           .then((response) => {
             setRejoining(false);
             hasSynced.current = true;
+            if (response && response.requiresPassword) {
+              // A password room outlives its member record: finish on the password screen.
+              navigate(`/join/${roomId}/password`, { state: { displayName: cachedDisplayName } });
+              return;
+            }
             if (response && response.voiceParticipants) {
               setVoiceParticipants(response.voiceParticipants);
             }

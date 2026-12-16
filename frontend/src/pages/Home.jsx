@@ -5,6 +5,7 @@ import { useRoom } from '../context/RoomContext';
 import { useUI } from '../context/UIContext';
 import socketService from '../services/socketService';
 import { getAppUrl } from '../config/constants';
+import { recallRoomSession } from '../services/roomSession';
 import ThemeSwitcher from '../components/ThemeSwitcher';
 import { IconX, IconMore, IconClock } from '../components/icons';
 import '../css/Home.css';
@@ -425,9 +426,27 @@ export default function Home() {
 
     try {
       console.log(`${DIAG_PREFIX} Join request start`);
+      const code = joinForm.roomId.toUpperCase();
+      const typedName = joinForm.displayName.trim();
+      const cachedRoomId = sessionStorage.getItem('vanta_room_id');
+      const cachedUserId = sessionStorage.getItem('vanta_room_user_id');
+      const cachedName = sessionStorage.getItem('vanta_display_name') || '';
+      const remembered = recallRoomSession(code);
+      // Joining a room this tab or this device already belongs to must restore the member,
+      // not mint a second one. Only when the name matches what was used before.
+      const sameTabMember = cachedRoomId === code && cachedUserId
+        && cachedName.toLowerCase() === typedName.toLowerCase();
+      const sameDeviceMember = remembered
+        && remembered.displayName.toLowerCase() === typedName.toLowerCase();
+      const restoreUserId = sameTabMember ? cachedUserId : (sameDeviceMember ? remembered.roomUserId : null);
+
       const response = await joinRoom({
-        roomId: joinForm.roomId.toUpperCase(),
-        displayName: joinForm.displayName
+        roomId: code,
+        displayName: joinForm.displayName,
+        roomUserId: restoreUserId,
+        hostAccessToken: cachedRoomId === code
+          ? sessionStorage.getItem('vanta_host_access_token')
+          : null
       });
       console.log(`${DIAG_PREFIX} Join request success`, response);
 
