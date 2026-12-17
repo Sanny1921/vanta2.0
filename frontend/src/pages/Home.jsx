@@ -1163,6 +1163,18 @@ export default function Home() {
         </div>
       )}
 
+      {/* CHECKING AN INVITE LINK */}
+      {joinLookup.status === 'checking' && (
+        <div className="modal-backdrop">
+          <div className="modal-content expired-room-card" role="status" aria-live="polite">
+            <div className="expired-room-body">
+              <span className="expired-room-icon"><IconClock size={20} /></span>
+              <h2>Checking the room...</h2>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* EXPIRED INVITE LINK */}
       {joinLookup.status === 'expired' && (
         <div className="modal-backdrop" onClick={closeExpiredRoom}>
@@ -1170,9 +1182,9 @@ export default function Home() {
             <button className="btn-modal-close" onClick={closeExpiredRoom} aria-label="Close"><IconX /></button>
             <div className="expired-room-body">
               <span className="expired-room-icon"><IconClock size={20} /></span>
-              <h2>This room has ended</h2>
+              <h2>This room is no longer available</h2>
               <p>
-                Invite links stop working when the room&apos;s timer runs out, and the messages go with it.
+                The invite link has stopped working, and the messages are gone with it.
                 There is nothing left to join.
               </p>
               <button
