@@ -246,7 +246,7 @@
 
 /* ─── Light Mode Specific Overrides ───────────────────────────────────────── */
 [data-theme="light"] .voice-call-modal-panel {
-  background-color: #ffffff;
+  background-color: var(--vanta-surface);
   border-color: rgba(var(--vanta-accent-rgb), 0.25);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08), 0 2px 10px rgba(0, 0, 0, 0.04);
 }
