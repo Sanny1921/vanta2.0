@@ -30,6 +30,7 @@ export default function ThemeSwitcher() {
   }, []);
 
   const accents = [
+    { name: 'coral', label: 'Coral', color: '#C9502B' },
     { name: 'purple', label: 'Purple', color: '#8b5cf6' },
     { name: 'blue', label: 'Blue', color: '#3b82f6' },
     { name: 'emerald', label: 'Emerald', color: '#10b981' },
