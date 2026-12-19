@@ -162,7 +162,7 @@ body,button,input,textarea{font-family:'Inter',system-ui,-apple-system,'Segoe UI
 .section-title-new{font-weight:700;font-size:clamp(30px,4vw,46px);line-height:1.1}
 
 /* Nav: opaque, always above content */
-.landing-page .vanta-navbar{position:fixed;top:0;z-index:1000;background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}
+.landing-page .vanta-navbar{position:fixed;top:0;z-index:1000;background: var(--vanta-surface);-webkit-backdrop-filter:none;backdrop-filter:none}
 [data-theme="dark"] .landing-page .vanta-navbar{background:#0b0a10}
 /* Made by pill: smaller */
 .landing-page .made-by-kreation{gap:6px;padding:4px 11px;font-size:11px}
