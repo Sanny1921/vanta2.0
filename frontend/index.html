@@ -40,17 +40,25 @@
 
   <link rel="icon" type="image/png" sizes="192x192" href="/manifest-icon-192.png" />
   <link rel="manifest" href="/manifest.json" />
-  <meta name="theme-color" content="#0d9488" />
+  <meta name="theme-color" content="#F6F3EE" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="VANTA" />
   <link rel="apple-touch-icon" href="/manifest-icon-192.png" />
     <script>
       (function () {
         try {
+          // one-time: 'emerald' was the old default, but the Soft Light design always
+          // painted coral, so a stored emerald is not a deliberate pick.
+          if (!localStorage.getItem('vanta_accent_v2')) {
+            var stored = localStorage.getItem('vanta_accent');
+            if (!stored || stored === 'emerald') localStorage.setItem('vanta_accent', 'coral');
+            localStorage.setItem('vanta_accent_v2', '1');
+          }
           document.documentElement.setAttribute('data-theme', localStorage.getItem('vanta_theme') || 'light');
-          document.documentElement.setAttribute('data-accent', localStorage.getItem('vanta_accent') || 'emerald');
+          document.documentElement.setAttribute('data-accent', localStorage.getItem('vanta_accent') || 'coral');
         } catch (e) {
           document.documentElement.setAttribute('data-theme', 'light');
+          document.documentElement.setAttribute('data-accent', 'coral');
         }
       })();
     </script>
