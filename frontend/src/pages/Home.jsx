@@ -115,7 +115,7 @@ function LiveConversationDemo() {
         )}
         {showAlexMsg && (
           <div className="message-row" style={{ display: 'flex', gap: '10px', width: '100%', alignItems: 'flex-start', marginBottom: '4px' }}>
-            <div className="message-avatar" style={{ width: '28px', height: '28px', minWidth: '28px', borderRadius: '50%', backgroundColor: 'rgba(139, 92, 246, 0.12)', color: 'var(--vanta-accent)', border: '1px solid rgba(139, 92, 246, 0.25)', fontWeight: '700', fontSize: '11px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>A</div>
+            <div className="message-avatar" style={{ width: '28px', height: '28px', minWidth: '28px', borderRadius: '50%', backgroundColor: 'rgba(var(--vanta-accent-rgb), 0.12)', color: 'var(--vanta-accent)', border: '1px solid rgba(var(--vanta-accent-rgb), 0.28)', fontWeight: '700', fontSize: '11px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>A</div>
             <div className="message-body" style={{ display: 'flex', flexDirection: 'column', gap: '2px', flex: 1 }}>
               <div className="message-header-info" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <span className="message-sender-name" style={{ fontSize: '11.5px', fontWeight: '600', color: 'var(--vanta-accent)' }}>Alex</span>
@@ -140,7 +140,7 @@ function LiveConversationDemo() {
             <div className="message-avatar" style={{ width: '28px', height: '28px', minWidth: '28px', borderRadius: '50%', backgroundColor: 'rgba(255, 255, 255, 0.05)', color: 'var(--vanta-text-primary)', border: '1px solid var(--vanta-border)', fontWeight: '700', fontSize: '11px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>S</div>
             <div className="message-body" style={{ display: 'flex', flexDirection: 'column', gap: '2px', flex: 1 }}>
               <div className="message-header-info" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span className="message-sender-name" style={{ fontSize: '11.5px', fontWeight: '600', color: '#a78bfa' }}>Sam</span>
+                <span className="message-sender-name" style={{ fontSize: '11.5px', fontWeight: '600', color: 'var(--vanta-accent)' }}>Sam</span>
                 <span className="message-timestamp" style={{ fontSize: '9px', color: 'var(--vanta-text-muted)' }}>10:01 PM</span>
               </div>
               <div className="message-text-content" style={{ fontSize: '12px', color: 'var(--vanta-text-primary)', lineHeight: '1.4', wordBreak: 'break-word' }}>
@@ -159,7 +159,7 @@ function LiveConversationDemo() {
         )}
         {showRahulMsg && (
           <div className="message-row" style={{ display: 'flex', gap: '10px', width: '100%', alignItems: 'flex-start', marginBottom: '4px' }}>
-            <div className="message-avatar" style={{ width: '28px', height: '28px', minWidth: '28px', borderRadius: '50%', backgroundColor: 'rgba(139, 92, 246, 0.12)', color: 'var(--vanta-accent)', border: '1px solid rgba(139, 92, 246, 0.25)', fontWeight: '700', fontSize: '11px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>R</div>
+            <div className="message-avatar" style={{ width: '28px', height: '28px', minWidth: '28px', borderRadius: '50%', backgroundColor: 'rgba(var(--vanta-accent-rgb), 0.12)', color: 'var(--vanta-accent)', border: '1px solid rgba(var(--vanta-accent-rgb), 0.28)', fontWeight: '700', fontSize: '11px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>R</div>
             <div className="message-body" style={{ display: 'flex', flexDirection: 'column', gap: '2px', flex: 1 }}>
               <div className="message-header-info" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <span className="message-sender-name" style={{ fontSize: '11.5px', fontWeight: '600', color: 'var(--vanta-accent)' }}>Rahul</span>
@@ -173,7 +173,7 @@ function LiveConversationDemo() {
         )}
         {showAlexMsg2 && (
           <div className="message-row" style={{ display: 'flex', gap: '10px', width: '100%', alignItems: 'flex-start', marginBottom: '4px' }}>
-            <div className="message-avatar" style={{ width: '28px', height: '28px', minWidth: '28px', borderRadius: '50%', backgroundColor: 'rgba(139, 92, 246, 0.12)', color: 'var(--vanta-accent)', border: '1px solid rgba(139, 92, 246, 0.25)', fontWeight: '700', fontSize: '11px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>A</div>
+            <div className="message-avatar" style={{ width: '28px', height: '28px', minWidth: '28px', borderRadius: '50%', backgroundColor: 'rgba(var(--vanta-accent-rgb), 0.12)', color: 'var(--vanta-accent)', border: '1px solid rgba(var(--vanta-accent-rgb), 0.28)', fontWeight: '700', fontSize: '11px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>A</div>
             <div className="message-body" style={{ display: 'flex', flexDirection: 'column', gap: '2px', flex: 1 }}>
               <div className="message-header-info" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <span className="message-sender-name" style={{ fontSize: '11.5px', fontWeight: '600', color: 'var(--vanta-accent)' }}>Alex</span>
@@ -190,7 +190,7 @@ function LiveConversationDemo() {
             <div className="message-avatar" style={{ width: '28px', height: '28px', minWidth: '28px', borderRadius: '50%', backgroundColor: 'rgba(255, 255, 255, 0.05)', color: 'var(--vanta-text-primary)', border: '1px solid var(--vanta-border)', fontWeight: '700', fontSize: '11px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>S</div>
             <div className="message-body" style={{ display: 'flex', flexDirection: 'column', gap: '2px', flex: 1 }}>
               <div className="message-header-info" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span className="message-sender-name" style={{ fontSize: '11.5px', fontWeight: '600', color: '#a78bfa' }}>Sam</span>
+                <span className="message-sender-name" style={{ fontSize: '11.5px', fontWeight: '600', color: 'var(--vanta-accent)' }}>Sam</span>
                 <span className="message-timestamp" style={{ fontSize: '9px', color: 'var(--vanta-text-muted)' }}>10:02 PM</span>
               </div>
               <div className="message-text-content" style={{ fontSize: '12px', color: 'var(--vanta-text-primary)', lineHeight: '1.4', wordBreak: 'break-word' }}>
@@ -201,7 +201,7 @@ function LiveConversationDemo() {
         )}
         {showRahulMsg2 && (
           <div className="message-row" style={{ display: 'flex', gap: '10px', width: '100%', alignItems: 'flex-start', marginBottom: '4px' }}>
-            <div className="message-avatar" style={{ width: '28px', height: '28px', minWidth: '28px', borderRadius: '50%', backgroundColor: 'rgba(139, 92, 246, 0.12)', color: 'var(--vanta-accent)', border: '1px solid rgba(139, 92, 246, 0.25)', fontWeight: '700', fontSize: '11px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>R</div>
+            <div className="message-avatar" style={{ width: '28px', height: '28px', minWidth: '28px', borderRadius: '50%', backgroundColor: 'rgba(var(--vanta-accent-rgb), 0.12)', color: 'var(--vanta-accent)', border: '1px solid rgba(var(--vanta-accent-rgb), 0.28)', fontWeight: '700', fontSize: '11px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>R</div>
             <div className="message-body" style={{ display: 'flex', flexDirection: 'column', gap: '2px', flex: 1 }}>
               <div className="message-header-info" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <span className="message-sender-name" style={{ fontSize: '11.5px', fontWeight: '600', color: 'var(--vanta-accent)' }}>Rahul</span>
