@@ -9,7 +9,7 @@ export const UIProvider = ({ children }) => {
   const [alertModal, setAlertModal] = useState(null); // { title, message, type, resolve }
 
   const [theme, setTheme] = useState(() => localStorage.getItem('vanta_theme') || 'light');
-  const [accent, setAccent] = useState(() => localStorage.getItem('vanta_accent') || 'emerald');
+  const [accent, setAccent] = useState(() => localStorage.getItem('vanta_accent') || 'coral');
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -20,6 +20,12 @@ export const UIProvider = ({ children }) => {
     document.documentElement.setAttribute('data-accent', accent);
     localStorage.setItem('vanta_accent', accent);
   }, [accent]);
+
+  // the browser chrome follows the theme too
+  useEffect(() => {
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', theme === 'dark' ? '#14120F' : '#F6F3EE');
+  }, [theme]);
 
   const showToast = useCallback((message, type = 'success', duration = 3000) => {
     const id = Date.now() + Math.random().toString(36).substr(2, 9);
