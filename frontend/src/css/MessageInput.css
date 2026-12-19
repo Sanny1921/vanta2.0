@@ -872,7 +872,7 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--vanta-surface);
   display: block;
 }
 
