@@ -678,7 +678,7 @@ export default function Home() {
       {/* NAVBAR */}
       <nav className="vanta-navbar">
         <div className="navbar-logo">
-          <span className="logo-icon">▲</span> VANTA
+          <img className="logo-mark" src="/favicon.svg" alt="" width="22" height="22" /> VANTA
         </div>
 
         {/* Desktop links */}
@@ -1019,7 +1019,7 @@ export default function Home() {
       <footer className="new-vanta-footer">
         <div className="footer-top-new">
           <div className="footer-column brand-column">
-            <div className="footer-logo">▲ VANTA</div>
+            <div className="footer-logo"><img className="logo-mark" src="/favicon.svg" alt="" width="18" height="18" /> VANTA</div>
             <p className="footer-description">Private temporary communication without accounts.</p>
             <p className="footer-philosophy">Built for conversations, not archives.</p>
           </div>
