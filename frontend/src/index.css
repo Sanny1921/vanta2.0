@@ -3,43 +3,60 @@
   line-height: 1.5;
   font-weight: 400;
 
-  color-scheme: dark;
+  /* ---- Theme tokens ----
+     Design 1 "Soft Light" is the default palette; [data-theme="dark"] carries the
+     warm charcoal one. Every screen and component reads these tokens, so a single
+     data-theme attribute on <html> re-themes the whole app. */
+  color-scheme: light;
 
-  /* Vanta Default Colors (Dark Mode) */
-  --vanta-bg: #08070c;
-  --vanta-surface: #12101a;
-  --vanta-card: #171522;
-  --vanta-input: #1b1926;
-  --vanta-border: rgba(var(--vanta-accent-rgb), 0.15);
-  --vanta-text-primary: #f3f4f6;
-  --vanta-text-secondary: #9ca3af;
-  --vanta-text-muted: #6b7280;
-  --vanta-danger: #ef4444;
-  --vanta-danger-hover: #dc2626;
+  --vanta-bg: #F6F3EE;
+  --vanta-bg-elevated: #FFFDFA;
+  --vanta-surface: #FFFFFF;
+  --vanta-card: #FFFFFF;
+  --vanta-input: #FFFFFF;
+  --vanta-border: #E7E0D6;
+  --vanta-border-strong: #D9CFC0;
+  --vanta-text-primary: #191512;
+  --vanta-text-secondary: #5C544C;
+  --vanta-text-muted: #8B8177;
+  --vanta-on-accent: #FFFFFF;
+  --vanta-ink: #191512;
+  --vanta-on-ink: #F6F3EE;
+  --vanta-halo: rgba(255, 255, 255, 0.6);
 
-  /* Success / Danger Alert Variables */
-  --vanta-success-text: #4ade80;
-  --vanta-success-bg: rgba(34, 197, 94, 0.12);
-  --vanta-success-border: rgba(34, 197, 94, 0.35);
-  --vanta-success-hover-bg: rgba(34, 197, 94, 0.2);
-  --vanta-success-hover-border: rgba(34, 197, 94, 0.5);
+  --vanta-accent: #C9502B;
+  --vanta-accent-hover: #B04424;
+  --vanta-accent-rgb: 201, 80, 43;
+  --vanta-accent-soft: #FBEDE6;
+  --vanta-accent-border: #F1D5C8;
+  --vanta-accent-text: #7C4B36;
+  --vanta-accent-strong: #A6411F;
 
-  --vanta-danger-text: #fca5a5;
-  --vanta-danger-bg: rgba(239, 68, 68, 0.1);
-  --vanta-danger-border: rgba(239, 68, 68, 0.35);
-  --vanta-danger-hover-bg: rgba(239, 68, 68, 0.18);
-  --vanta-danger-hover-border: rgba(239, 68, 68, 0.5);
+  --vanta-danger: #B3261E;
+  --vanta-danger-hover: #8F1E17;
 
-  --vanta-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
-  --vanta-shadow-lg: 0 25px 60px rgba(0, 0, 0, 0.8);
-  --vanta-modal-backdrop: rgba(5, 4, 8, 0.85);
-  --vanta-gradient-start: #ffffff;
-  --vanta-navbar-bg: rgba(8, 7, 12, 0.85);
+  --vanta-success-text: #1D7A4C;
+  --vanta-success-bg: rgba(47, 163, 107, 0.1);
+  --vanta-success-border: rgba(47, 163, 107, 0.28);
+  --vanta-success-hover-bg: rgba(47, 163, 107, 0.18);
+  --vanta-success-hover-border: rgba(47, 163, 107, 0.45);
 
-  /* Default Accent is Emerald */
-  --vanta-accent: #10b981;
-  --vanta-accent-hover: #059669;
-  --vanta-accent-rgb: 16, 185, 129;
+  --vanta-danger-text: #B3261E;
+  --vanta-danger-bg: rgba(179, 38, 30, 0.07);
+  --vanta-danger-border: rgba(179, 38, 30, 0.25);
+  --vanta-danger-hover-bg: rgba(179, 38, 30, 0.12);
+  --vanta-danger-hover-border: rgba(179, 38, 30, 0.4);
+
+  --vanta-shadow: 0 10px 26px rgba(38, 26, 14, 0.08);
+  --vanta-shadow-lg: 0 28px 60px -34px rgba(38, 26, 14, 0.45);
+  --vanta-modal-backdrop: rgba(25, 21, 18, 0.38);
+  --vanta-gradient-start: #C9502B;
+  --vanta-navbar-bg: rgba(246, 243, 238, 0.88);
+
+  --rd-grad: linear-gradient(#C9502B, #C9502B);
+  --soft-line: var(--vanta-border);
+  --soft-ink: var(--vanta-text-primary);
+  --soft-accent-soft: var(--vanta-accent-soft);
 
   color: var(--vanta-text-primary);
   background-color: var(--vanta-bg);
@@ -51,107 +68,169 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Light Theme Variables */
-[data-theme="light"] {
-  color-scheme: light;
-  --vanta-bg: #eff1f5;
-  --vanta-surface: #ffffff;
-  --vanta-card: #ffffff;
-  --vanta-input: #e4e7ec;
-  --vanta-border: rgba(var(--vanta-accent-rgb), 0.18);
-  --vanta-text-primary: #111112;
-  --vanta-text-secondary: #27272a;
-  --vanta-text-muted: #52525b;
-  --vanta-danger: #ff3b30;
-  --vanta-danger-hover: #e0352b;
+/* ---- Dark theme: same shapes on a warm charcoal, coral lifted for contrast ---- */
+[data-theme="dark"] {
+  color-scheme: dark;
 
-  /* Success / Danger Alert Variables - Light Mode */
-  --vanta-success-text: #15803d;
-  --vanta-success-bg: rgba(34, 197, 94, 0.08);
-  --vanta-success-border: rgba(34, 197, 94, 0.25);
-  --vanta-success-hover-bg: rgba(34, 197, 94, 0.15);
-  --vanta-success-hover-border: rgba(34, 197, 94, 0.4);
+  --vanta-bg: #14120F;
+  --vanta-bg-elevated: #191612;
+  --vanta-surface: #1B1815;
+  --vanta-card: #1B1815;
+  --vanta-input: #1F1B17;
+  --vanta-border: #2C2620;
+  --vanta-border-strong: #3B332B;
+  --vanta-text-primary: #F3EFE8;
+  --vanta-text-secondary: #C9C1B6;
+  --vanta-text-muted: #9A9186;
+  --vanta-on-accent: #FFFFFF;
+  --vanta-ink: #0C0A08;
+  --vanta-on-ink: #F3EFE8;
+  --vanta-halo: rgba(255, 255, 255, 0.05);
 
-  --vanta-danger-text: #b91c1c;
-  --vanta-danger-bg: rgba(239, 68, 68, 0.06);
-  --vanta-danger-border: rgba(239, 68, 68, 0.25);
-  --vanta-danger-hover-bg: rgba(239, 68, 68, 0.12);
-  --vanta-danger-hover-border: rgba(239, 68, 68, 0.4);
+  --vanta-accent: #E0663B;
+  --vanta-accent-hover: #EF7A4E;
+  --vanta-accent-rgb: 224, 102, 59;
+  --vanta-accent-soft: #2A1B14;
+  --vanta-accent-border: #3A2A20;
+  --vanta-accent-text: #E8B9A2;
+  --vanta-accent-strong: #F0A184;
 
-  --vanta-shadow: 0 8px 24px rgba(0, 0, 0, 0.06), 0 2px 6px rgba(0, 0, 0, 0.03);
-  --vanta-shadow-lg: 0 16px 36px rgba(0, 0, 0, 0.1), 0 4px 12px rgba(0, 0, 0, 0.04);
-  --vanta-modal-backdrop: rgba(28, 28, 30, 0.4);
-  --vanta-gradient-start: #111112;
-  --vanta-navbar-bg: rgba(255, 255, 255, 0.85);
+  --vanta-danger: #F87171;
+  --vanta-danger-hover: #FCA5A5;
+
+  --vanta-success-text: #6ED49E;
+  --vanta-success-bg: rgba(110, 212, 158, 0.12);
+  --vanta-success-border: rgba(110, 212, 158, 0.3);
+  --vanta-success-hover-bg: rgba(110, 212, 158, 0.2);
+  --vanta-success-hover-border: rgba(110, 212, 158, 0.48);
+
+  --vanta-danger-text: #F8A5A5;
+  --vanta-danger-bg: rgba(248, 113, 113, 0.1);
+  --vanta-danger-border: rgba(248, 113, 113, 0.32);
+  --vanta-danger-hover-bg: rgba(248, 113, 113, 0.18);
+  --vanta-danger-hover-border: rgba(248, 113, 113, 0.48);
+
+  --vanta-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+  --vanta-shadow-lg: 0 30px 70px -30px rgba(0, 0, 0, 0.8);
+  --vanta-modal-backdrop: rgba(8, 7, 6, 0.72);
+  --vanta-gradient-start: #E0663B;
+  --vanta-navbar-bg: rgba(20, 18, 15, 0.9);
+
+  --rd-grad: linear-gradient(#E0663B, #E0663B);
 }
 
-/* Accent Selection: Dark Mode */
-[data-theme="dark"][data-accent="purple"],
-:root:not([data-theme="light"])[data-accent="purple"] {
-  --vanta-accent: #8b5cf6;
-  --vanta-accent-hover: #7c3aed;
-  --vanta-accent-rgb: 139, 92, 246;
-}
-
-[data-theme="dark"][data-accent="blue"],
-:root:not([data-theme="light"])[data-accent="blue"] {
-  --vanta-accent: #3b82f6;
-  --vanta-accent-hover: #2563eb;
-  --vanta-accent-rgb: 59, 130, 246;
-}
-
-[data-theme="dark"][data-accent="emerald"],
-:root:not([data-theme="light"])[data-accent="emerald"],
-:root:not([data-theme="light"]):not([data-accent]) {
-  --vanta-accent: #10b981;
-  --vanta-accent-hover: #059669;
-  --vanta-accent-rgb: 16, 185, 129;
-}
-
-[data-theme="dark"][data-accent="rose"],
-:root:not([data-theme="light"])[data-accent="rose"] {
-  --vanta-accent: #f43f5e;
-  --vanta-accent-hover: #e11d48;
-  --vanta-accent-rgb: 244, 63, 94;
-}
-
-[data-theme="dark"][data-accent="amber"],
-:root:not([data-theme="light"])[data-accent="amber"] {
-  --vanta-accent: #f59e0b;
-  --vanta-accent-hover: #d97706;
-  --vanta-accent-rgb: 245, 158, 11;
-}
-
-/* Accent Selection: Light Mode */
-[data-theme="light"][data-accent="purple"] {
+/* Accent choices. Coral is the default (no attribute needed); these override it. */
+[data-accent="purple"] {
   --vanta-accent: #7c3aed;
   --vanta-accent-hover: #6d28d9;
   --vanta-accent-rgb: 124, 58, 237;
+  --vanta-accent-soft: #F3ECFE;
+  --vanta-accent-border: #DDCDFB;
+  --vanta-accent-text: #5B21B6;
+  --vanta-accent-strong: #4C1D95;
+  --vanta-gradient-start: #7c3aed;
+  --rd-grad: linear-gradient(#7c3aed, #7c3aed);
 }
-
-[data-theme="light"][data-accent="blue"] {
+[data-accent="blue"] {
   --vanta-accent: #1d4ed8;
   --vanta-accent-hover: #1e40af;
   --vanta-accent-rgb: 29, 78, 216;
+  --vanta-accent-soft: #E8EEFC;
+  --vanta-accent-border: #CBD9F8;
+  --vanta-accent-text: #1E3A8A;
+  --vanta-accent-strong: #172554;
+  --vanta-gradient-start: #1d4ed8;
+  --rd-grad: linear-gradient(#1d4ed8, #1d4ed8);
 }
-
-[data-theme="light"][data-accent="emerald"],
-[data-theme="light"]:not([data-accent]) {
+[data-accent="emerald"] {
   --vanta-accent: #047857;
   --vanta-accent-hover: #065f46;
   --vanta-accent-rgb: 4, 120, 87;
+  --vanta-accent-soft: #E4F3ED;
+  --vanta-accent-border: #C2E4D6;
+  --vanta-accent-text: #065F46;
+  --vanta-accent-strong: #064E3B;
+  --vanta-gradient-start: #047857;
+  --rd-grad: linear-gradient(#047857, #047857);
 }
-
-[data-theme="light"][data-accent="rose"] {
+[data-accent="rose"] {
   --vanta-accent: #be123c;
   --vanta-accent-hover: #9f1239;
   --vanta-accent-rgb: 190, 18, 60;
+  --vanta-accent-soft: #FCE8EC;
+  --vanta-accent-border: #F6C9D3;
+  --vanta-accent-text: #9F1239;
+  --vanta-accent-strong: #881337;
+  --vanta-gradient-start: #be123c;
+  --rd-grad: linear-gradient(#be123c, #be123c);
 }
-
-[data-theme="light"][data-accent="amber"] {
+[data-accent="amber"] {
   --vanta-accent: #b45309;
   --vanta-accent-hover: #92400e;
   --vanta-accent-rgb: 180, 83, 9;
+  --vanta-accent-soft: #FCEFDF;
+  --vanta-accent-border: #F5DCBB;
+  --vanta-accent-text: #92400E;
+  --vanta-accent-strong: #78350F;
+  --vanta-gradient-start: #b45309;
+  --rd-grad: linear-gradient(#b45309, #b45309);
+}
+
+/* the same choices on the charcoal palette, lightened so text stays readable */
+[data-theme="dark"][data-accent="purple"] {
+  --vanta-accent: #A78BFA;
+  --vanta-accent-hover: #C4B5FD;
+  --vanta-accent-rgb: 167, 139, 250;
+  --vanta-accent-soft: #241B36;
+  --vanta-accent-border: #3A2C57;
+  --vanta-accent-text: #D8CCFB;
+  --vanta-accent-strong: #E9E1FE;
+  --vanta-gradient-start: #A78BFA;
+  --rd-grad: linear-gradient(#A78BFA, #A78BFA);
+}
+[data-theme="dark"][data-accent="blue"] {
+  --vanta-accent: #7AA7F8;
+  --vanta-accent-hover: #A3C2FB;
+  --vanta-accent-rgb: 122, 167, 248;
+  --vanta-accent-soft: #16203A;
+  --vanta-accent-border: #24365C;
+  --vanta-accent-text: #C3D6FC;
+  --vanta-accent-strong: #E0EAFF;
+  --vanta-gradient-start: #7AA7F8;
+  --rd-grad: linear-gradient(#7AA7F8, #7AA7F8);
+}
+[data-theme="dark"][data-accent="emerald"] {
+  --vanta-accent: #4FD1A5;
+  --vanta-accent-hover: #86E3C2;
+  --vanta-accent-rgb: 79, 209, 165;
+  --vanta-accent-soft: #12261F;
+  --vanta-accent-border: #1E3D33;
+  --vanta-accent-text: #A9EBD5;
+  --vanta-accent-strong: #D3F6EA;
+  --vanta-gradient-start: #4FD1A5;
+  --rd-grad: linear-gradient(#4FD1A5, #4FD1A5);
+}
+[data-theme="dark"][data-accent="rose"] {
+  --vanta-accent: #FB7185;
+  --vanta-accent-hover: #FDA4AF;
+  --vanta-accent-rgb: 251, 113, 133;
+  --vanta-accent-soft: #2B161C;
+  --vanta-accent-border: #44222B;
+  --vanta-accent-text: #FECDD3;
+  --vanta-accent-strong: #FFE4E6;
+  --vanta-gradient-start: #FB7185;
+  --rd-grad: linear-gradient(#FB7185, #FB7185);
+}
+[data-theme="dark"][data-accent="amber"] {
+  --vanta-accent: #F0B25C;
+  --vanta-accent-hover: #F7C98B;
+  --vanta-accent-rgb: 240, 178, 92;
+  --vanta-accent-soft: #2A2013;
+  --vanta-accent-border: #40311C;
+  --vanta-accent-text: #F6D5A8;
+  --vanta-accent-strong: #FBE7C9;
+  --vanta-gradient-start: #F0B25C;
+  --rd-grad: linear-gradient(#F0B25C, #F0B25C);
 }
 
 * {

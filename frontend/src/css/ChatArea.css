@@ -198,7 +198,7 @@
 }
 
 .message-row.own .message-sender-name {
-  color: #a78bfa;
+  color: var(--vanta-accent);
 }
 
 .host-indicator-star {

@@ -1150,7 +1150,7 @@
 }
 
 .info-value.highlight {
-  color: #c084fc;
+  color: var(--vanta-accent);
   font-family: monospace;
   font-size: 18px;
   font-weight: 700;
@@ -1759,7 +1759,7 @@
   gap: 6px;
   background: rgba(var(--vanta-accent-rgb), 0.08);
   border: 1px solid rgba(var(--vanta-accent-rgb), 0.2);
-  color: #c084fc;
+  color: var(--vanta-accent);
   padding: 4px 10px;
   border-radius: 12px;
   font-size: 11px;
@@ -1963,7 +1963,7 @@
 .waiting-participants-badge {
   background: rgba(var(--vanta-accent-rgb), 0.08);
   border: 1px solid rgba(var(--vanta-accent-rgb), 0.2);
-  color: #c084fc;
+  color: var(--vanta-accent);
   padding: 8px 16px;
   border-radius: 20px;
   font-size: 12px;
@@ -1978,7 +1978,7 @@
 .pulse-dot {
   width: 6px;
   height: 6px;
-  background-color: #c084fc;
+  background-color: var(--vanta-accent);
   border-radius: 50%;
   display: inline-block;
   animation: pulse 1.8s infinite ease-in-out;
@@ -2070,4 +2070,3 @@
     padding: 8px 10px;
   }
 }
-

@@ -1,0 +1,114 @@
+/* Theme pass: the accent is a palette, not a colour.
+   Primary buttons keep the accent fill; their label, glow, focus ring and the
+   secondary/derived colours now come from the same palette, so every accent and
+   both theme modes stay readable and in-key. Loaded last so it wins the cascade. */
+
+:root {
+  /* small copy was 3.4-3.8:1 on the cream background */
+  --vanta-text-muted: #6F665D;
+  --vanta-focus-ring: rgba(25, 21, 18, 0.08);
+}
+
+[data-theme="dark"] {
+  /* dark keeps its own muted tone; only the light one was too pale */
+  --vanta-text-muted: #9A9186;
+  /* lifted coral needs deep ink on it; white sat at 3.4:1 */
+  --vanta-on-accent: #1A120D;
+  --vanta-focus-ring: rgba(243, 239, 232, 0.16);
+}
+
+/* ---------- accent fills: label + glow follow the palette ---------- */
+.btn-primary,
+.created-btn-group .btn-primary,
+.landing-page .btn-hero-primary,
+.landing-page .btn-navbar-primary,
+.landing-page .btn-composer-send,
+.home-container .btn-primary,
+.form-container .btn-primary,
+.room-container.soft .btn-copy-invite,
+.room-container.soft .btn-send,
+.room-container.soft .notif-prompt-btn,
+.room-container.soft .message-avatar,
+.soft-av,
+.segment-btn.active {
+  color: var(--vanta-on-accent) !important;
+}
+
+.btn-primary,
+.created-btn-group .btn-primary,
+.landing-page .btn-hero-primary,
+.landing-page .btn-navbar-primary,
+.room-container.soft .btn-copy-invite,
+.room-container.soft .btn-send {
+  box-shadow: 0 14px 26px -18px rgba(var(--vanta-accent-rgb), 0.55) !important;
+}
+
+/* ---------- secondary buttons: border from the theme, not a fixed white ---------- */
+.btn-secondary,
+.created-btn-group .btn-secondary,
+.btn-copy-small,
+.btn-eye-small {
+  border-color: var(--vanta-border) !important;
+}
+.btn-secondary:hover,
+.created-btn-group .btn-secondary:hover,
+.btn-copy-small:hover,
+.btn-eye-small:hover {
+  border-color: var(--vanta-border-strong) !important;
+}
+
+/* ---------- small accent text sits on accent-soft, so it needs accent-text ---------- */
+.how-step-number,
+.landing-page .chat-preview-card .message-avatar {
+  color: var(--vanta-accent-text) !important;
+}
+
+/* ---------- status + error colour that exists in both themes ---------- */
+.error-message {
+  background: var(--vanta-danger-bg) !important;
+  border-color: var(--vanta-danger) !important;
+  color: var(--vanta-danger-text) !important;
+}
+.soft-action.danger b {
+  color: var(--vanta-danger-text) !important;
+}
+
+/* ---------- focus rings derived from the theme / accent ---------- */
+.form-container input:focus,
+.form-container select:focus,
+.form-container textarea:focus {
+  box-shadow: 0 0 0 3px var(--vanta-focus-ring) !important;
+}
+.form-container input.input-error,
+.form-container select.input-error,
+.form-container textarea.input-error,
+.form-container input[aria-invalid="true"],
+.form-container select[aria-invalid="true"],
+.form-container textarea[aria-invalid="true"] {
+  border-color: var(--vanta-danger) !important;
+  box-shadow: 0 0 0 3px var(--vanta-danger-bg) !important;
+}
+.room-container.soft .message-input:focus {
+  box-shadow: 0 0 0 4px rgba(var(--vanta-accent-rgb), 0.16);
+}
+.room-container.soft .message-reply-preview {
+  background: rgba(var(--vanta-accent-rgb), 0.08);
+}
+.room-container.soft .reaction-add {
+  border-color: var(--vanta-border-strong);
+}
+
+/* ---------- accent swatch tick + landing wash follow the accent ---------- */
+.accent-dot-btn svg {
+  stroke: var(--vanta-on-accent);
+}
+.landing-page {
+  background-image:
+    radial-gradient(60% 50% at 85% 0%, rgba(var(--vanta-accent-rgb), 0.08), transparent 70%),
+    radial-gradient(50% 40% at 0% 35%, rgba(var(--vanta-accent-rgb), 0.05), transparent 70%),
+    radial-gradient(45% 35% at 100% 70%, var(--vanta-focus-ring), transparent 70%) !important;
+}
+.landing-page .hero-section::before,
+.landing-page .hero-section::after {
+  background: rgba(var(--vanta-accent-rgb), 0.18) !important;
+}
