@@ -2,6 +2,10 @@
   "cleanUrls": true,
   "rewrites": [
     {
+      "source": "/favicon.ico",
+      "destination": "/icons/vanta.ico"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
