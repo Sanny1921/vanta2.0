@@ -3,7 +3,7 @@
   "rewrites": [
     {
       "source": "/favicon.ico",
-      "destination": "/icons/vanta.ico"
+      "destination": "/icons/vanta-favicon.ico"
     },
     {
       "source": "/(.*)",
