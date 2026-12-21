@@ -498,7 +498,41 @@
 
 .knock-code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  letter-spacing: 1.5px;
-  font-size: 12px !important;
+  letter-spacing: 2px;
+  font-size: 14px !important;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--vanta-border);
   color: var(--vanta-text-primary) !important;
+}
+
+.knock-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.knock-fingerprint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.knock-fingerprint-label {
+  font-size: 11px;
+  color: var(--vanta-text-secondary);
+}
+
+.knock-fingerprint-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 14px;
+  letter-spacing: 2px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--vanta-bg);
+  border: 1px solid var(--vanta-border);
+  color: var(--vanta-text-primary);
 }

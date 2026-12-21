@@ -222,7 +222,15 @@ export default function ChatArea({
         <div className="knock-banner">
           {knockRequests.map((request) => (
             <div className="knock-row" key={request.knockId}>
-              <span className="knock-text"><b>{request.displayName}</b> wants to join this room</span>
+              <div className="knock-body">
+                <span className="knock-text"><b>{request.displayName}</b> wants to join this room</span>
+                {request.fingerprint && (
+                  <span className="knock-fingerprint">
+                    <span className="knock-fingerprint-label">Safety code</span>
+                    <b className="knock-fingerprint-code">{request.fingerprint}</b>
+                  </span>
+                )}
+              </div>
               <button type="button" className="knock-allow" onClick={() => onAllowKnock(request)}>Allow</button>
               <button type="button" className="knock-deny" onClick={() => onDenyKnock(request)}>Deny</button>
             </div>

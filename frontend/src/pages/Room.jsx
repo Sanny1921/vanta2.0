@@ -149,9 +149,14 @@ export default function Room() {
       }));
     });
 
-    socketService.on(SOCKET_EVENTS.E2EE_KNOCK_RECEIVED, (data) => {
+    socketService.on(SOCKET_EVENTS.E2EE_KNOCK_RECEIVED, async (data) => {
       if (!data || !data.knockId) return;
-      setKnockRequests((prev) => (prev.some((r) => r.knockId === data.knockId) ? prev : [...prev, data]));
+      // The same short code the joiner is looking at, worked out from the key they sent. If the
+      // two codes differ, the key did not come from that device.
+      const fingerprint = await e2ee.fingerprintFor(data.publicKey);
+      setKnockRequests((prev) => (
+        prev.some((r) => r.knockId === data.knockId) ? prev : [...prev, { ...data, fingerprint }]
+      ));
     });
 
     socketService.on(SOCKET_EVENTS.E2EE_KNOCK_RESOLVED, (data) => {
@@ -1112,7 +1117,9 @@ export default function Room() {
           onRecordingStop={() => socketService.recordingStop({ roomId: currentRoom, displayName })}
           disabled={roomDeleted || roomLocked}
           maxEncryptedBytes={e2ee.maxPlaintextBytes(roomSettings?.contentLimit || 2000)}
-          disabledPlaceholder={roomLocked ? 'Open the invite link to read this room' : 'Room deleted...'}
+          disabledPlaceholder={roomLocked
+            ? (lockedNeedsPassword ? 'Enter the room password to read this room' : 'Waiting for someone to let you in')
+            : 'Room deleted...'}
           roomId={currentRoom || ''}
           replyingTo={replyingTo}
           onCancelReply={() => setReplyingTo(null)}

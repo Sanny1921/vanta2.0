@@ -215,10 +215,15 @@ await keyless.getByRole('button', { name: 'Ask to join' }).click();
 await sleep(1200);
 check('the joiner is told it is waiting', /asking the people in this room/i.test(await keyless.locator('body').innerText()));
 await keyless.screenshot({ path: `${SHOTS}/phone-keyless-waiting.png`, fullPage: false });
+const joinerText = await keyless.locator('.knock-code').innerText();
+const joinerCode = (/[0-9A-F]{6}/.exec(joinerText) || [''])[0];
+check('the joiner sees a safety code', joinerCode.length === 6, joinerCode);
 
 // Someone inside gets the request and hands the key over.
 await openHost.waitForSelector('.knock-allow', { timeout: 15000 });
 check('a member inside sees the request', /wants to join this room/i.test(await openHost.locator('.knock-banner').innerText()));
+const memberCode = (await openHost.locator('.knock-fingerprint-code').innerText()).trim();
+check('the member sees the same safety code', memberCode === joinerCode, `${memberCode} vs ${joinerCode}`);
 await openHost.screenshot({ path: `${SHOTS}/desktop-member-prompt.png`, fullPage: false });
 await openHost.locator('.knock-allow').first().click();
 await keyless.waitForFunction((t) => document.body.innerText.includes(t), 'secret in an open room', { timeout: 15000 });

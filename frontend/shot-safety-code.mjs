@@ -1,0 +1,41 @@
+import { spawn } from 'node:child_process';
+import { chromium } from 'playwright-core';
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const APP = 'http://localhost:4173';
+const preview = spawn('npx', ['vite','preview','--outDir','dist-local','--port','4173','--strictPort'], { stdio:['ignore','pipe','pipe'] });
+for (let i=0;i<40;i++){ await sleep(250); try { if ((await fetch(APP)).ok) break; } catch {} }
+const server = spawn('node', ['../server/src/server.js'], { env:{...process.env, PORT:'3001', CLIENT_URL:APP}, stdio:['ignore','pipe','pipe'] });
+await sleep(1500);
+const browser = await chromium.launch({ executablePath:'/usr/bin/google-chrome', args:['--no-sandbox'] });
+const phone = { viewport:{ width:390, height:844 }, isMobile:true, hasTouch:true, deviceScaleFactor:2 };
+
+const host = await (await browser.newContext(phone)).newPage();
+await host.goto(APP, { waitUntil:'networkidle' });
+await host.getByRole('button', { name:'Create Room' }).first().click();
+await host.fill('#hostDisplayName','Sunny');
+await host.locator('form button[type="submit"]').click();
+await host.waitForSelector('.info-value.highlight', { timeout: 15000 });
+const roomId = (await host.locator('.info-value.highlight').first().innerText()).trim();
+await host.getByRole('button', { name:'Enter Room' }).click();
+await host.waitForSelector('input.message-input', { timeout: 20000 });
+await host.fill('input.message-input','kal 5 baje library me milte hain');
+await host.waitForSelector('.btn-send'); await host.locator('.btn-send').click();
+await sleep(700);
+
+const joiner = await (await browser.newContext(phone)).newPage();
+await joiner.goto(APP, { waitUntil:'networkidle' });
+await joiner.getByRole('button', { name:'Join Room' }).first().click();
+await joiner.fill('#roomId', roomId);
+await joiner.fill('#displayName','Riya');
+await joiner.locator('form button[type="submit"]').click();
+await joiner.waitForURL(/\/room\//, { timeout: 15000 });
+await sleep(1000);
+await joiner.getByRole('button', { name:'Ask to join' }).click();
+await sleep(1200);
+await host.waitForSelector('.knock-fingerprint-code', { timeout: 15000 });
+const joinerCode = (/[0-9A-F]{6}/.exec(await joiner.locator('.knock-code').innerText()) || [''])[0];
+const memberCode = (await host.locator('.knock-fingerprint-code').innerText()).trim();
+console.log('codes', joinerCode, memberCode, joinerCode === memberCode ? 'MATCH' : 'MISMATCH');
+await joiner.screenshot({ path:'/tmp/vanta/shots/safety-joiner.png' });
+await host.screenshot({ path:'/tmp/vanta/shots/safety-member.png' });
+await browser.close(); server.kill(); preview.kill(); process.exit(0);

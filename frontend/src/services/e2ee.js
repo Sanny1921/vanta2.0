@@ -323,6 +323,18 @@ export const createKnockKeyPair = async () => {
   };
 };
 
+/** The same short code for a key pair on both sides: a person can compare it and know the key
+ * came from the device that asked, not from something sitting in the middle. */
+export const fingerprintFor = async (publicKeyB64u) => {
+  if (!isSupported()) return '';
+  try {
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', fromBase64Url(publicKeyB64u)));
+    return hex(digest.slice(0, 3)).toUpperCase();
+  } catch {
+    return '';
+  }
+};
+
 const sharedSecret = async (privateKey, publicKeyBytes) => {
   const publicKey = await crypto.subtle.importKey(
     'raw',
@@ -437,6 +449,7 @@ export default {
   adoptLinkKey,
   adoptLinkSalt,
   createKnockKeyPair,
+  fingerprintFor,
   wrapRoomKeyFor,
   unwrapRoomKey,
   rememberKeySalt,
