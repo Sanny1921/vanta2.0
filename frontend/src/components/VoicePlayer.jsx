@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
+import e2ee from '../services/e2ee';
 import '../css/VoicePlayer.css';
 
 const BASE_URL = import.meta.env.VITE_API_URL || import.meta.env.VITE_SOCKET_URL || window.location.origin;
@@ -36,7 +37,9 @@ export default function VoicePlayer({ src, duration, messageId, roomId }) {
     const fetchAudio = async () => {
       try {
         const cleanBaseUrl = BASE_URL.replace(/\/+$/, '');
-        const fetchUrl = src.startsWith('http') ? src : `${cleanBaseUrl}${src}`;
+        const iv = e2ee.mediaIvFromUrl(src);
+        const plainSrc = e2ee.stripFragment(src);
+        const fetchUrl = plainSrc.startsWith('http') ? plainSrc : `${cleanBaseUrl}${plainSrc}`;
 
         const roomUserId = sessionStorage.getItem('vanta_room_user_id');
         if (!roomUserId) {
@@ -54,7 +57,19 @@ export default function VoicePlayer({ src, duration, messageId, roomId }) {
           throw new Error(`Server returned ${response.status}`);
         }
 
-        const blob = await response.blob();
+        let blob = await response.blob();
+
+        // A voice note that was encrypted in the sender's browser arrives as ciphertext.
+        if (iv) {
+          const plain = await e2ee.decryptMedia(
+            roomId,
+            iv,
+            new Uint8Array(await blob.arrayBuffer())
+          );
+          if (!plain) throw new Error('Could not decrypt this voice note.');
+          blob = new Blob([plain], { type: response.headers.get('content-type') || 'audio/webm' });
+        }
+
         if (!active) return;
 
         objectUrl = URL.createObjectURL(blob);
@@ -77,7 +92,7 @@ export default function VoicePlayer({ src, duration, messageId, roomId }) {
         URL.revokeObjectURL(objectUrl);
       }
     };
-  }, [src]);
+  }, [src, roomId]);
 
   // Listen for global custom events to pause when another track begins playing
   useEffect(() => {

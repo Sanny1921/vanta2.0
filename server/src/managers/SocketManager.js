@@ -1,4 +1,4 @@
-import { validatePassword, sanitizeContent } from '../utils/helpers.js';
+import { validatePassword, sanitizeContent, isEncryptedEnvelope } from '../utils/helpers.js';
 import {
   SOCKET_EVENTS,
   SYSTEM_MESSAGE_TYPES,
@@ -171,7 +171,7 @@ class SocketManager {
           token: data?.token ? '[present]' : null
         }
       });
-      const { hostDisplayName, memberLimit, password } = data;
+      const { hostDisplayName, memberLimit, password, keySalt, e2ee } = data;
       const roomName = typeof data.roomName === 'string' ? sanitizeContent(data.roomName, 40).trim() : '';
 
       // Rate limiting: Max 3 creations per minute per IP
@@ -211,7 +211,9 @@ class SocketManager {
         memberLimit,
         {
           autoDeleteMinutes: data.autoDeleteMinutes,
-          roomLifespanMinutes: data.roomLifespanMinutes
+          roomLifespanMinutes: data.roomLifespanMinutes,
+          keySalt: keySalt || null,
+          e2ee: e2ee === true
         }
       );
 
@@ -359,7 +361,13 @@ class SocketManager {
       // Skip password gate for returning users (they already verified once)
       const isReturning = roomUserId && roomManager.isReturningUser(roomId, roomUserId);
       if (room.password && !isReturning) {
-        callback({ requiresPassword: true });
+        // The salt is public: the browser needs it to derive the room key from the passcode.
+        callback({
+          requiresPassword: true,
+          e2ee: !!room.settings.e2ee,
+          keySalt: room.keySalt || room.settings.keySalt || null,
+          contentLimit: ROOM_LIMITS.maxEncryptedContentChars
+        });
         return;
       }
 
@@ -407,6 +415,9 @@ class SocketManager {
           maxUsers: room.settings.maxUsers,
           roomName: room.settings.roomName || null,
           hasPassword: !!room.password,
+          e2ee: !!room.settings.e2ee,
+          keySalt: room.keySalt || room.settings.keySalt || null,
+          contentLimit: ROOM_LIMITS.maxEncryptedContentChars,
           createdAt: room.createdAt
         }
       };
@@ -559,6 +570,9 @@ class SocketManager {
           maxUsers: room.settings.maxUsers,
           roomName: room.settings.roomName || null,
           hasPassword: !!room.password,
+          e2ee: !!room.settings.e2ee,
+          keySalt: room.keySalt || room.settings.keySalt || null,
+          contentLimit: ROOM_LIMITS.maxEncryptedContentChars,
           createdAt: room.createdAt
         }
       };
@@ -650,10 +664,17 @@ class SocketManager {
       const senderDisplayName = socketInfo.displayName;
       const isHost = senderUserId === room.hostUserId;
 
-      // Sanitize and limit message content
+      // Sanitize and limit message content.
+      // An end-to-end encrypted message arrives as an opaque envelope of base64url characters.
+      // It is stored exactly as sent: stripping tags or cutting it short would leave something
+      // the recipients cannot decrypt.
       let sanitizedContent = '';
       if (!isMedia) {
-        sanitizedContent = sanitizeContent(content, 2000);
+        if (isEncryptedEnvelope(content, ROOM_LIMITS.maxEncryptedContentChars)) {
+          sanitizedContent = content;
+        } else {
+          sanitizedContent = sanitizeContent(content, 2000);
+        }
         if (!sanitizedContent || sanitizedContent.trim() === '') {
           return;
         }
@@ -1069,6 +1090,9 @@ class SocketManager {
           maxUsers: room.settings.maxUsers,
           roomName: room.settings.roomName || null,
           hasPassword: !!room.password,
+          e2ee: !!room.settings.e2ee,
+          keySalt: room.keySalt || room.settings.keySalt || null,
+          contentLimit: ROOM_LIMITS.maxEncryptedContentChars,
           createdAt: room.createdAt
         },
         reconnected: true

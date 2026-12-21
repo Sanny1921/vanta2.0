@@ -6,6 +6,7 @@ import { useUI } from '../context/UIContext';
 import { normalizeErrorCode } from '../utils/errors';
 import socketService from '../services/socketService';
 import { getAppUrl } from '../config/constants';
+import e2ee from '../services/e2ee';
 import { recallRoomSession } from '../services/roomSession';
 import ThemeSwitcher from '../components/ThemeSwitcher';
 import { IconX, IconMore, IconClock } from '../components/icons';
@@ -342,6 +343,10 @@ export default function Home() {
     }
 
     const code = roomId.toUpperCase();
+    // A room without a password carries its key in the link's fragment. Read it first, so the
+    // room opens readable instead of showing ciphertext.
+    e2ee.adoptLinkKey(code);
+    e2ee.adoptLinkSalt(code);
     let cancelled = false;
     setJoinForm((prev) => ({ ...prev, roomId: code }));
     setJoinLookup({ status: 'checking', roomName: '' });
@@ -387,21 +392,47 @@ export default function Home() {
     try {
       diagLog(`${DIAG_PREFIX} Create request start`);
       setWakingServer(!socketService.isConnected);
+
+      // End-to-end encryption. With a passcode, the room key is derived from it here and only a
+      // separate verifier is sent. Without one, the key is random and rides in the invite link's
+      // fragment, which browsers never send to the server.
+      const passcode = (createForm.password || '').trim();
+      let verifier = passcode || null;
+      let keySalt = null;
+      let roomKey = null;
+      let keyOrigin = 'pass';
+      if (e2ee.isSupported()) {
+        if (passcode) {
+          keySalt = e2ee.newKeySalt();
+          verifier = await e2ee.deriveVerifier(passcode, keySalt);
+          roomKey = await e2ee.deriveRoomKey(passcode, keySalt);
+        } else {
+          roomKey = e2ee.newRoomKey();
+          keyOrigin = 'link';
+        }
+      }
+
       const response = await createRoom({
         hostDisplayName: createForm.hostDisplayName,
         roomName: createForm.roomName.trim() || null,
         autoDeleteMinutes: parseInt(createForm.autoDeleteMinutes),
         roomLifespanMinutes: parseInt(createForm.roomLifespanMinutes),
         memberLimit: parseInt(createForm.memberLimit) || 5,
-        password: createForm.password || null
+        password: verifier,
+        keySalt,
+        e2ee: e2ee.isSupported()
       });
+
+      if (roomKey) e2ee.setRoomKey(response.roomId, roomKey, keyOrigin);
+      if (keySalt) e2ee.rememberKeySalt(response.roomId, keySalt);
       diagLog(`${DIAG_PREFIX} Create request success`, response);
 
       // Close create modal and show details screen
       setIsCreateModalOpen(false);
 
       const appUrl = getAppUrl();
-      const resolvedRoomUrl = `${appUrl}/join/${response.roomId}`;
+      // For a room without a password this is where the key travels.
+      const resolvedRoomUrl = e2ee.inviteUrl(appUrl, response.roomId);
 
       setCreatedRoomData({
         roomId: response.roomId,

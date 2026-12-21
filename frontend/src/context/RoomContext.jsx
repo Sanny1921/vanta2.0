@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import socketService from '../services/socketService';
 import { normalizeErrorCode, ROOM_GONE_CODES } from '../utils/errors';
 import { rememberRoomSession, forgetRoomSession } from '../services/roomSession';
+import e2ee from '../services/e2ee';
 import { diagLog, diagError } from '../utils/diag';
 
 const RoomContext = createContext();
@@ -16,6 +17,18 @@ const deduplicateParticipants = (list) => {
     seen.add(p.roomUserId);
     return true;
   });
+};
+
+// Message bodies arrive encrypted (an opaque envelope) or as plain system text. Decrypt what
+// can be read with this room's key and leave the rest alone.
+const readMessages = async (list, roomId) => {
+  const incoming = Array.isArray(list) ? list : [];
+  return Promise.all(incoming.map(async (msg) => {
+    const next = { ...msg, type: msg.type || 'user' };
+    if (!e2ee.isEnvelope(next.content)) return next;
+    const plain = await e2ee.decryptText(roomId || next.roomId, next.content);
+    return { ...next, content: plain === null ? 'Encrypted message' : plain };
+  }));
 };
 
 export const RoomProvider = ({ children }) => {
@@ -42,7 +55,7 @@ export const RoomProvider = ({ children }) => {
     socketService.connect();
   }, []);
 
-  const applySnapshot = useCallback((response) => {
+  const applySnapshot = useCallback(async (response) => {
     if (response.error) {
       console.error('[RoomContext] Snapshot failed:', response.error);
       // Only a dead room clears the session. A lost member record is recoverable.
@@ -75,10 +88,7 @@ export const RoomProvider = ({ children }) => {
     }
 
     if (response.messages) {
-      setMessages(response.messages.map(msg => ({
-        ...msg,
-        type: msg.type || 'user'
-      })));
+      setMessages(await readMessages(response.messages, response.roomId));
     }
   }, []);
 
@@ -179,7 +189,7 @@ export const RoomProvider = ({ children }) => {
   const joinRoom = useCallback((data) => {
     diagLog(`${DIAG_PREFIX} joinRoom start`, data);
     return new Promise((resolve, reject) => {
-      socketService.joinRoom(data, (response) => {
+      socketService.joinRoom(data, async (response) => {
         diagLog(`${DIAG_PREFIX} joinRoom response`, response);
         if (response.error) {
           diagError(`${DIAG_PREFIX} joinRoom failure`, response.error);
@@ -190,16 +200,14 @@ export const RoomProvider = ({ children }) => {
           diagLog(`${DIAG_PREFIX} joinRoom password required`, {
             roomId: data.roomId
           });
-          resolve({ requiresPassword: true });
+          // The salt is public; the password screen needs it to derive the room key.
+          e2ee.rememberKeySalt(data.roomId, response.keySalt);
+          resolve({ requiresPassword: true, keySalt: response.keySalt || null });
         } else {
           setCurrentRoom(response.roomId);
           setRoomUserId(response.roomUserId);
           setDisplayName(response.displayName || data.displayName);
-          const historicalMessages = (response.messages || []).map(msg => ({
-            ...msg,
-            type: msg.type || 'user'
-          }));
-          setMessages(historicalMessages);
+          setMessages(await readMessages(response.messages, response.roomId));
           const uniqueParticipants = deduplicateParticipants(response.participants);
           setParticipants(uniqueParticipants);
           setTotalUsers(uniqueParticipants.length);
@@ -233,7 +241,7 @@ export const RoomProvider = ({ children }) => {
 
   const verifyPassword = useCallback((data) => {
     return new Promise((resolve, reject) => {
-      socketService.verifyPassword(data, (response) => {
+      socketService.verifyPassword(data, async (response) => {
         if (response.error) {
           setError(response.error);
           reject(response.error);
@@ -241,11 +249,7 @@ export const RoomProvider = ({ children }) => {
           setCurrentRoom(response.roomId);
           setRoomUserId(response.roomUserId);
           setDisplayName(response.displayName || data.displayName);
-          const historicalMessages = (response.messages || []).map(msg => ({
-            ...msg,
-            type: msg.type || 'user'
-          }));
-          setMessages(historicalMessages);
+          setMessages(await readMessages(response.messages, response.roomId));
           const uniqueParticipants = deduplicateParticipants(response.participants);
           setParticipants(uniqueParticipants);
           setTotalUsers(uniqueParticipants.length);
@@ -292,12 +296,13 @@ export const RoomProvider = ({ children }) => {
     }
   }, [currentRoom]);
 
-  const sendMessage = useCallback((content) => {
+  const sendMessage = useCallback(async (content) => {
     if (currentRoom && displayName) {
+      const payload = (await e2ee.encryptText(currentRoom, content)) || content;
       socketService.sendMessage({
         roomId: currentRoom,
         senderDisplayName: displayName,
-        content
+        content: payload
       });
     }
   }, [currentRoom, displayName]);

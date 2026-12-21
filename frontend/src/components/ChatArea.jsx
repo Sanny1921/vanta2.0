@@ -6,11 +6,13 @@ import VoicePlayer from './VoicePlayer';
 import ImageMessage from './ImageMessage';
 import { IconCheck, IconChecks } from './icons';
 import '../css/ChatArea.css';
+import e2ee from '../services/e2ee';
 
 export default function ChatArea({
   messages,
   currentUserId,
   isRoomDeleted,
+  isLocked,
   messagesEndRef,
   roomId,
   onReply,
@@ -61,7 +63,7 @@ export default function ChatArea({
 
   const handleCopyLink = () => {
     const appUrl = getAppUrl();
-    const inviteLink = `${appUrl}/join/${roomId}`;
+    const inviteLink = e2ee.inviteUrl(appUrl, roomId);
 
     navigator.clipboard.writeText(inviteLink);
     showToast('Invite link copied to clipboard!', 'success');
@@ -316,6 +318,7 @@ export default function ChatArea({
                     <ImageMessage
                       src={msg.mediaUrl}
                       messageId={msg.messageId}
+                      roomId={roomId}
                     />
                   ) : (
                     msg.content
@@ -329,6 +332,19 @@ export default function ChatArea({
 
         <div ref={messagesEndRef} />
       </div>
+
+      {isLocked && (
+        <div className="room-locked-overlay">
+          <div className="room-locked-card">
+            <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ color: 'var(--vanta-accent)' }}>
+              <rect x="4" y="10" width="16" height="10" rx="2" />
+              <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+            </svg>
+            <h3>This room is end-to-end encrypted</h3>
+            <p>Messages here can only be read with the room key. Open the invite link you were sent: typing the room code alone does not carry the key.</p>
+          </div>
+        </div>
+      )}
 
       {isRoomDeleted && (
         <div className="room-deleted-overlay">
@@ -345,6 +361,7 @@ ChatArea.propTypes = {
   messages: PropTypes.arrayOf(PropTypes.object).isRequired,
   currentUserId: PropTypes.string,
   isRoomDeleted: PropTypes.bool.isRequired,
+  isLocked: PropTypes.bool,
   messagesEndRef: PropTypes.object,
   roomId: PropTypes.string.isRequired,
   onReply: PropTypes.func,

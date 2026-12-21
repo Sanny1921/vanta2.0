@@ -18,7 +18,8 @@ export const ROOM_LIMITS = {
   maxRoomStorageBytes: 100 * 1024 * 1024, // 100 MB of photos/voice per room
   passwordMaxFailures: 10,                // wrong tries per room...
   passwordFailureWindowMs: 10 * 60 * 1000, // ...within this window
-  passwordLockoutMs: 5 * 60 * 1000        // locks new password joins for this long
+  passwordLockoutMs: 5 * 60 * 1000,       // locks new password joins for this long
+  maxEncryptedContentChars: 12000         // an encrypted envelope is longer than its text
 };
 
 /**

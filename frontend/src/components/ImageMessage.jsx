@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
+import e2ee from '../services/e2ee';
 import '../css/ImageMessage.css';
 
 const BASE_URL = import.meta.env.VITE_API_URL || import.meta.env.VITE_SOCKET_URL || window.location.origin;
@@ -11,7 +12,7 @@ const blockSave = (e) => {
   e.preventDefault();
 };
 
-export default function ImageMessage({ src, messageId }) {
+export default function ImageMessage({ src, messageId, roomId }) {
   const [imageUrl, setImageUrl] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -27,7 +28,9 @@ export default function ImageMessage({ src, messageId }) {
     const fetchImage = async () => {
       try {
         const cleanBaseUrl = BASE_URL.replace(/\/+$/, '');
-        const fetchUrl = src.startsWith('http') ? src : `${cleanBaseUrl}${src}`;
+        const iv = e2ee.mediaIvFromUrl(src);
+        const plainSrc = e2ee.stripFragment(src);
+        const fetchUrl = plainSrc.startsWith('http') ? plainSrc : `${cleanBaseUrl}${plainSrc}`;
 
         const roomUserId = sessionStorage.getItem('vanta_room_user_id');
         if (!roomUserId) {
@@ -45,7 +48,20 @@ export default function ImageMessage({ src, messageId }) {
           throw new Error(`Server returned ${response.status}`);
         }
 
-        const blob = await response.blob();
+        let blob = await response.blob();
+
+        // A photo that was encrypted in the sender's browser arrives as ciphertext: decrypt it
+        // here, in memory. Nothing readable ever comes back from the server.
+        if (iv) {
+          const plain = await e2ee.decryptMedia(
+            roomId,
+            iv,
+            new Uint8Array(await blob.arrayBuffer())
+          );
+          if (!plain) throw new Error('Could not decrypt this photo.');
+          blob = new Blob([plain], { type: response.headers.get('content-type') || 'image/jpeg' });
+        }
+
         if (!active) return;
 
         objectUrl = URL.createObjectURL(blob);
@@ -68,7 +84,7 @@ export default function ImageMessage({ src, messageId }) {
         URL.revokeObjectURL(objectUrl);
       }
     };
-  }, [src]);
+  }, [src, roomId]);
 
   // Close the in-chat zoom on Escape
   useEffect(() => {
@@ -125,6 +141,7 @@ export default function ImageMessage({ src, messageId }) {
 }
 
 ImageMessage.propTypes = {
+  roomId: PropTypes.string,
   src: PropTypes.string.isRequired,
   messageId: PropTypes.string
 };

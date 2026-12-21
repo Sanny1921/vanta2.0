@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import PropTypes from 'prop-types';
 import { useUI } from '../context/UIContext';
+import e2ee from '../services/e2ee';
 import '../css/MessageInput.css';
 import { IconX, IconFlipCamera } from './icons';
 
@@ -255,6 +256,8 @@ export default function MessageInput({
   onSendMessage,
   onSendVoiceMessage,
   onSendImageMessage,
+  maxEncryptedBytes,
+  disabledPlaceholder,
   onTypingStart,
   onTypingStop,
   onRecordingStart = () => {},
@@ -536,13 +539,17 @@ export default function MessageInput({
         throw new Error('Not joined to any room.');
       }
 
+      // End-to-end encryption: the audio is encrypted here, so the file the server stores is
+      // ciphertext. The key that opens it rides on the file URL's fragment.
+      const sealed = await e2ee.encryptMedia(roomId, new Uint8Array(await audioBlob.arrayBuffer()));
+
       const response = await fetch(uploadUrl, {
         method: 'POST',
         headers: {
           'Content-Type': audioBlob.type || 'audio/webm',
           'x-room-user-id': roomUserId
         },
-        body: audioBlob
+        body: sealed ? sealed.data : audioBlob
       });
 
       if (!response.ok) {
@@ -553,7 +560,8 @@ export default function MessageInput({
       const data = await response.json();
 
       if (onSendVoiceMessage) {
-        onSendVoiceMessage(data.fileUrl, recordingTime);
+        const mediaUrl = sealed ? `${data.fileUrl}${e2ee.mediaFragment(sealed.iv)}` : data.fileUrl;
+        onSendVoiceMessage(mediaUrl, recordingTime);
       }
 
       discardRecording();
@@ -593,6 +601,16 @@ export default function MessageInput({
     e.preventDefault();
 
     if (!message.trim() || disabled) return;
+
+    // An encrypted message is longer than the text it carries. Stop before sending something
+    // the server would cut short, which would arrive unreadable at the other end.
+    if (e2ee.hasRoomKey(roomId) && maxEncryptedBytes) {
+      const bytes = new TextEncoder().encode(message.trim()).length;
+      if (bytes > maxEncryptedBytes) {
+        showToast('This message is too long to send. Shorten it and try again.', 'error');
+        return;
+      }
+    }
 
     onSendMessage(message.trim());
     setMessage('');
@@ -786,13 +804,17 @@ export default function MessageInput({
         throw new Error('Not joined to any room.');
       }
 
+      // End-to-end encryption: the photo is encrypted here, so the file the server stores is
+      // ciphertext. The key that opens it rides on the file URL's fragment.
+      const sealed = await e2ee.encryptMedia(roomId, new Uint8Array(await imageBlob.arrayBuffer()));
+
       const response = await fetch(uploadUrl, {
         method: 'POST',
         headers: {
           'Content-Type': imageBlob.type || 'image/jpeg',
           'x-room-user-id': roomUserId
         },
-        body: imageBlob
+        body: sealed ? sealed.data : imageBlob
       });
 
       if (!response.ok) {
@@ -803,7 +825,8 @@ export default function MessageInput({
       const data = await response.json();
 
       if (onSendImageMessage) {
-        onSendImageMessage(data.fileUrl);
+        const mediaUrl = sealed ? `${data.fileUrl}${e2ee.mediaFragment(sealed.iv)}` : data.fileUrl;
+        onSendImageMessage(mediaUrl);
       }
 
       discardImage();
@@ -1075,7 +1098,7 @@ export default function MessageInput({
             ref={inputRef}
             type="text"
             className="message-input"
-            placeholder={disabled ? 'Room deleted...' : 'Type a message...'}
+            placeholder={disabled ? (disabledPlaceholder || 'Room deleted...') : 'Type a message...'}
             value={message}
             onChange={handleChange}
             disabled={disabled}
@@ -1158,6 +1181,8 @@ MessageInput.propTypes = {
   onSendMessage: PropTypes.func.isRequired,
   onSendVoiceMessage: PropTypes.func.isRequired,
   onSendImageMessage: PropTypes.func,
+  maxEncryptedBytes: PropTypes.number,
+  disabledPlaceholder: PropTypes.string,
   onTypingStart: PropTypes.func.isRequired,
   onTypingStop: PropTypes.func.isRequired,
   onRecordingStart: PropTypes.func,

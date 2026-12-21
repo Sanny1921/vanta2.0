@@ -22,6 +22,7 @@ router.get('/rooms/:roomId', (req, res) => {
       found: true,
       active,
       hasPassword: Boolean(room.password || room.settings?.hasPassword),
+      e2ee: Boolean(room.settings?.e2ee),
       roomName: room.settings?.roomName || room.roomName || ''
     });
   } catch (error) {

@@ -24,6 +24,17 @@ export const sanitizeContent = (text, maxLength = 2000) => {
 };
 
 /**
+ * True when a message body is an end-to-end encrypted envelope (`vanta1.<iv>.<ciphertext>`).
+ * Such a body is opaque base64url and must be stored exactly as sent.
+ */
+export const isEncryptedEnvelope = (value, maxLength = 20000) => (
+  typeof value === 'string'
+  && value.length > 0
+  && value.length <= maxLength
+  && /^vanta1\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+$/.test(value)
+);
+
+/**
  * Generate room URL
  */
 export const generateRoomUrl = (roomId, baseUrl = process.env.CLIENT_URL || process.env.APP_URL) => {

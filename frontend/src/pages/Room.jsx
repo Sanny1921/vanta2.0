@@ -17,6 +17,7 @@ import RoomHeader from '../components/RoomHeader';
 import NotificationPrompt from '../components/NotificationPrompt';
 import { playMessageSound, isSoundOn } from '../services/soundService';
 import { recallRoomSession, restoreRoomSession } from '../services/roomSession';
+import e2ee from '../services/e2ee';
 
 import RoomDetailsModal from '../components/RoomDetailsModal';
 import ManageUsersModal from '../components/ManageUsersModal';
@@ -72,6 +73,10 @@ export default function Room() {
     navigate('/', { replace: true });
   }, [roomGone, clearRoomGone, showToast, navigate]);
 
+  // A room with end-to-end encryption can only be read with its key. The key arrives from the
+  // passcode or from the invite link's fragment; without it the room says so instead of
+  // showing ciphertext.
+  const [keyReady, setKeyReady] = useState(() => e2ee.hasRoomKey(roomId || ''));
   const [activeModal, setActiveModal] = useState(null); // 'participants' | 'details' | 'manage' | null
   const [roomDeleted, setRoomDeleted] = useState(false);
   const [replyingTo, setReplyingTo] = useState(null);
@@ -106,6 +111,14 @@ export default function Room() {
   useEffect(() => {
     roomUserIdRef.current = roomUserId;
   }, [roomUserId]);
+
+  // Pick up a room key carried by the invite link, and keep the locked state in step with it.
+  useEffect(() => {
+    if (!roomId) return;
+    e2ee.adoptLinkKey(roomId);
+    e2ee.adoptLinkSalt(roomId);
+    setKeyReady(e2ee.hasRoomKey(roomId));
+  }, [roomId, roomSettings]);
 
   // Seen receipts: tell the server which messages from others this user has on screen
   useEffect(() => {
@@ -291,13 +304,18 @@ export default function Room() {
 
   // Setup socket listeners
   useEffect(() => {
-    socketService.on(SOCKET_EVENTS.MESSAGE_RECEIVED, (data) => {
+    socketService.on(SOCKET_EVENTS.MESSAGE_RECEIVED, async (data) => {
+      let content = data.content;
+      if (e2ee.isEnvelope(content)) {
+        const plain = await e2ee.decryptText(data.roomId, content);
+        content = plain === null ? 'Encrypted message' : plain;
+      }
       const message = {
         messageId: data.messageId,
         roomId: data.roomId,
         senderId: data.senderId,
         senderDisplayName: data.senderDisplayName,
-        content: data.content,
+        content,
         createdAt: data.createdAt,
         expiresAt: data.expiresAt,
         isHost: data.isHost,
@@ -812,7 +830,7 @@ export default function Room() {
   };
 
   const handleCopyInvite = () => {
-    const link = `${getAppUrl()}/join/${roomId}`;
+    const link = e2ee.inviteUrl(getAppUrl(), roomId);
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(link)
         .then(() => showToast('Invite link copied', 'success'))
@@ -859,6 +877,7 @@ export default function Room() {
     return `${users.slice(0, 2).join(', ')} +${users.length - 2}`;
   };
 
+  const roomLocked = Boolean(roomSettings?.e2ee) && !keyReady;
   const typingText = formatActivityList(activeTyping);
   const recordingText = formatActivityList(activeRecording);
 
@@ -910,6 +929,7 @@ export default function Room() {
           messages={messages}
           currentUserId={roomUserId || ''}
           isRoomDeleted={roomDeleted}
+          isLocked={roomLocked}
           messagesEndRef={messagesEndRef}
           roomId={roomId || ''}
           onReply={setReplyingTo}
@@ -948,11 +968,13 @@ export default function Room() {
         )}
 
         <MessageInput
-          onSendMessage={(content) => {
+          onSendMessage={async (content) => {
+            // Encrypted in this browser before it leaves: the server only ever sees the envelope.
+            const payload = (await e2ee.encryptText(currentRoom, content)) || content;
             socketService.sendMessage({
               roomId: currentRoom,
               senderDisplayName: displayName,
-              content,
+              content: payload,
               replyTo: replyingTo?.messageId || null
             });
             setReplyingTo(null);
@@ -984,7 +1006,9 @@ export default function Room() {
           onTypingStop={() => socketService.typingStop({ roomId: currentRoom, displayName })}
           onRecordingStart={() => socketService.recordingStart({ roomId: currentRoom, displayName })}
           onRecordingStop={() => socketService.recordingStop({ roomId: currentRoom, displayName })}
-          disabled={roomDeleted}
+          disabled={roomDeleted || roomLocked}
+          maxEncryptedBytes={e2ee.maxPlaintextBytes(roomSettings?.contentLimit || 2000)}
+          disabledPlaceholder={roomLocked ? 'Open the invite link to read this room' : 'Room deleted...'}
           roomId={currentRoom || ''}
           replyingTo={replyingTo}
           onCancelReply={() => setReplyingTo(null)}
