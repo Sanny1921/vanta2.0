@@ -262,6 +262,7 @@ export const inviteFragment = (roomId) => {
   const entry = ensureEntry(roomId);
   if (!entry) return '';
   if (entry.origin === 'link') return `#k=${toBase64Url(entry.raw)}`;
+  if (entry.origin === 'knock') return '';
   // A password room needs no key in the link, but the public salt belongs with it: it is what
   // turns the passcode into this room's key, and a link is the surest way to carry it.
   const salt = recallKeySalt(roomId);
@@ -295,6 +296,93 @@ export const adoptLinkSalt = (roomId) => {
   if (!match) return false;
   rememberKeySalt(roomId, match[1]);
   return true;
+};
+
+/* ------------------------------------------------------------------ key handoff
+ * A password-less room's key lives nowhere the server can see, so a person who joins by typing
+ * the room code gets it from someone already inside: the joiner makes a throwaway ECDH key, a
+ * member seals the room key to it, and the server only carries the sealed blob.
+ */
+
+const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+
+/** A throwaway key pair for one join request, plus a short fingerprint both sides can compare. */
+export const createKnockKeyPair = async () => {
+  if (!isSupported()) return null;
+  const keyPair = await crypto.subtle.generateKey(
+    { name: 'ECDH', namedCurve: 'P-256' },
+    false,
+    ['deriveBits']
+  );
+  const publicKey = new Uint8Array(await crypto.subtle.exportKey('raw', keyPair.publicKey));
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', publicKey));
+  return {
+    keyPair,
+    publicKey: toBase64Url(publicKey),
+    fingerprint: hex(digest.slice(0, 3)).toUpperCase()
+  };
+};
+
+const sharedSecret = async (privateKey, publicKeyBytes) => {
+  const publicKey = await crypto.subtle.importKey(
+    'raw',
+    publicKeyBytes,
+    { name: 'ECDH', namedCurve: 'P-256' },
+    false,
+    []
+  );
+  return new Uint8Array(await crypto.subtle.deriveBits(
+    { name: 'ECDH', public: publicKey },
+    privateKey,
+    256
+  ));
+};
+
+/** Member side: seal this room's key to the joiner's public key. */
+export const wrapRoomKeyFor = async (roomId, joinerPublicKey) => {
+  const raw = getRoomKeyRaw(roomId);
+  if (!isSupported() || !raw) return null;
+  const ephemeral = await crypto.subtle.generateKey(
+    { name: 'ECDH', namedCurve: 'P-256' },
+    false,
+    ['deriveBits']
+  );
+  const secret = await sharedSecret(ephemeral.privateKey, fromBase64Url(joinerPublicKey));
+  const wrappingKey = await crypto.subtle.importKey('raw', secret, { name: 'AES-GCM' }, false, ['encrypt']);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const wrapped = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv, additionalData: encoder.encode(`knock|${roomKeyId(roomId)}`) },
+    wrappingKey,
+    raw
+  );
+  return {
+    ephemeralPublic: toBase64Url(new Uint8Array(await crypto.subtle.exportKey('raw', ephemeral.publicKey))),
+    iv: toBase64Url(iv),
+    wrappedKey: toBase64Url(new Uint8Array(wrapped))
+  };
+};
+
+/** Joiner side: open the sealed room key and keep it. */
+export const unwrapRoomKey = async (roomId, keyPair, payload) => {
+  if (!isSupported() || !keyPair || !payload) return false;
+  try {
+    const secret = await sharedSecret(keyPair.privateKey, fromBase64Url(payload.ephemeralPublic));
+    const wrappingKey = await crypto.subtle.importKey('raw', secret, { name: 'AES-GCM' }, false, ['decrypt']);
+    const raw = new Uint8Array(await crypto.subtle.decrypt(
+      {
+        name: 'AES-GCM',
+        iv: fromBase64Url(payload.iv),
+        additionalData: encoder.encode(`knock|${roomKeyId(roomId)}`)
+      },
+      wrappingKey,
+      fromBase64Url(payload.wrappedKey)
+    ));
+    if (raw.length !== 32) return false;
+    setRoomKey(roomId, raw, 'knock');
+    return true;
+  } catch {
+    return false;
+  }
 };
 
 export const rememberKeySalt = (roomId, keySalt) => {
@@ -348,6 +436,9 @@ export default {
   inviteUrl,
   adoptLinkKey,
   adoptLinkSalt,
+  createKnockKeyPair,
+  wrapRoomKeyFor,
+  unwrapRoomKey,
   rememberKeySalt,
   recallKeySalt,
   maxPlaintextBytes

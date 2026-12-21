@@ -61,7 +61,8 @@ export default function Room() {
     typingUsers,
     recordingUsers,
     addRecordingUser,
-    removeRecordingUser
+    removeRecordingUser,
+    decryptPending
   } = useRoom();
 
   // The room is gone on the server (restart or expiry): say it plainly and send the person
@@ -77,6 +78,11 @@ export default function Room() {
   // passcode or from the invite link's fragment; without it the room says so instead of
   // showing ciphertext.
   const [keyReady, setKeyReady] = useState(() => e2ee.hasRoomKey(roomId || ''));
+  // Key handoff for a password-less room: this device asks the people inside to hand the room
+  // key over, and members already inside see those requests here.
+  const [knockState, setKnockState] = useState({ status: 'idle', knockId: null, fingerprint: '', keyPair: null });
+  const [knockRequests, setKnockRequests] = useState([]);
+  const knockStateRef = useRef(knockState);
   const [activeModal, setActiveModal] = useState(null); // 'participants' | 'details' | 'manage' | null
   const [roomDeleted, setRoomDeleted] = useState(false);
   const [replyingTo, setReplyingTo] = useState(null);
@@ -111,6 +117,86 @@ export default function Room() {
   useEffect(() => {
     roomUserIdRef.current = roomUserId;
   }, [roomUserId]);
+
+  useEffect(() => {
+    knockStateRef.current = knockState;
+  }, [knockState]);
+
+  // Key handoff over the room's own socket. The server only carries sealed blobs: the room key
+  // is encrypted to a throwaway key this device made, so nobody in the middle can open it.
+  useEffect(() => {
+    socketService.on(SOCKET_EVENTS.E2EE_KNOCK_SENT, (data) => {
+      setKnockState((prev) => ({ ...prev, status: 'waiting', knockId: data.knockId }));
+    });
+
+    socketService.on(SOCKET_EVENTS.E2EE_KEY, async (data) => {
+      const opened = await e2ee.unwrapRoomKey(roomId, knockStateRef.current.keyPair, data);
+      if (opened) {
+        setKnockState((prev) => ({ ...prev, status: 'allowed' }));
+        setKeyReady(true);
+        // Messages that arrived while this device had no key are readable now.
+        decryptPending(roomId);
+        showToast('You are in. The key was handed over.', 'success');
+      } else {
+        setKnockState((prev) => ({ ...prev, status: 'failed' }));
+      }
+    });
+
+    socketService.on(SOCKET_EVENTS.E2EE_KEY_DENIED, (data) => {
+      setKnockState((prev) => ({
+        ...prev,
+        status: data && data.reason === 'timeout' ? 'expired' : 'denied'
+      }));
+    });
+
+    socketService.on(SOCKET_EVENTS.E2EE_KNOCK_RECEIVED, (data) => {
+      if (!data || !data.knockId) return;
+      setKnockRequests((prev) => (prev.some((r) => r.knockId === data.knockId) ? prev : [...prev, data]));
+    });
+
+    socketService.on(SOCKET_EVENTS.E2EE_KNOCK_RESOLVED, (data) => {
+      setKnockRequests((prev) => prev.filter((r) => r.knockId !== data.knockId));
+    });
+
+    return () => {
+      socketService.off(SOCKET_EVENTS.E2EE_KNOCK_SENT);
+      socketService.off(SOCKET_EVENTS.E2EE_KEY);
+      socketService.off(SOCKET_EVENTS.E2EE_KEY_DENIED);
+      socketService.off(SOCKET_EVENTS.E2EE_KNOCK_RECEIVED);
+      socketService.off(SOCKET_EVENTS.E2EE_KNOCK_RESOLVED);
+    };
+  }, [roomId, showToast]);
+
+  const requestRoomAccess = useCallback(async () => {
+    const pair = await e2ee.createKnockKeyPair();
+    if (!pair) {
+      showToast('This browser cannot encrypt. Use the invite link instead.', 'error');
+      return;
+    }
+    setKnockState({ status: 'asking', knockId: null, fingerprint: pair.fingerprint, keyPair: pair.keyPair });
+    socketService.emit(SOCKET_EVENTS.E2EE_KNOCK, { roomId, publicKey: pair.publicKey });
+  }, [roomId, showToast]);
+
+  const allowKnock = useCallback(async (request) => {
+    const sealed = await e2ee.wrapRoomKeyFor(roomId, request.publicKey);
+    if (!sealed) {
+      showToast('Could not hand over the key.', 'error');
+      return;
+    }
+    socketService.emit(SOCKET_EVENTS.E2EE_ALLOW, {
+      roomId,
+      knockId: request.knockId,
+      ephemeralPublic: sealed.ephemeralPublic,
+      iv: sealed.iv,
+      wrappedKey: sealed.wrappedKey
+    });
+    setKnockRequests((prev) => prev.filter((r) => r.knockId !== request.knockId));
+  }, [roomId, showToast]);
+
+  const denyKnock = useCallback((request) => {
+    socketService.emit(SOCKET_EVENTS.E2EE_DENY, { roomId, knockId: request.knockId });
+    setKnockRequests((prev) => prev.filter((r) => r.knockId !== request.knockId));
+  }, [roomId]);
 
   // Pick up a room key carried by the invite link, and keep the locked state in step with it.
   useEffect(() => {
@@ -878,6 +964,9 @@ export default function Room() {
   };
 
   const roomLocked = Boolean(roomSettings?.e2ee) && !keyReady;
+  // A password room can be reopened by typing its password again; a password-less room only
+  // through its invite link, which is the only place its key lives.
+  const lockedNeedsPassword = roomLocked && Boolean(roomSettings?.hasPassword);
   const typingText = formatActivityList(activeTyping);
   const recordingText = formatActivityList(activeRecording);
 
@@ -930,6 +1019,21 @@ export default function Room() {
           currentUserId={roomUserId || ''}
           isRoomDeleted={roomDeleted}
           isLocked={roomLocked}
+          lockedNeedsPassword={lockedNeedsPassword}
+          knockStatus={knockState.status}
+          knockFingerprint={knockState.fingerprint}
+          onAskToJoin={requestRoomAccess}
+          knockRequests={knockRequests}
+          onAllowKnock={allowKnock}
+          onDenyKnock={denyKnock}
+          onUnlock={() => navigate(`/join/${roomId}/password`, {
+            state: {
+              displayName: sessionStorage.getItem('vanta_display_name') || '',
+              // The room already knows the public salt; carry it so the passcode opens the
+              // same key this room was created with.
+              keySalt: roomSettings?.keySalt || null
+            }
+          })}
           messagesEndRef={messagesEndRef}
           roomId={roomId || ''}
           onReply={setReplyingTo}

@@ -93,6 +93,16 @@ export const SOCKET_EVENTS = {
   // Reconnection
   RECONNECT_ROOM: 'reconnect-room',
 
+  // End-to-end encryption key handoff for password-less rooms
+  E2EE_KNOCK: 'e2ee-knock',
+  E2EE_KNOCK_SENT: 'e2ee-knock-sent',
+  E2EE_KNOCK_RECEIVED: 'e2ee-knock-received',
+  E2EE_KNOCK_RESOLVED: 'e2ee-knock-resolved',
+  E2EE_ALLOW: 'e2ee-allow',
+  E2EE_DENY: 'e2ee-deny',
+  E2EE_KEY: 'e2ee-key',
+  E2EE_KEY_DENIED: 'e2ee-key-denied',
+
   // WebRTC Signaling
   WEBRTC_OFFER: 'webrtc-offer',
   WEBRTC_ANSWER: 'webrtc-answer',

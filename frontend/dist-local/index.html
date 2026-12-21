@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <!-- <link rel="icon" type="image/svg+xml" href="/vite.svg" /> -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
+  <!-- GitHub Pages SPA redirect restoration (works with 404.html) -->
+  <script type="text/javascript">
+    (function (l) {
+      if (l.search[1] === '/') {
+        var decoded = l.search.slice(1).split('&').map(function (s) {
+          return s.replace(/~and~/g, '&')
+        }).join('?');
+        window.history.replaceState(null, null,
+          l.pathname.slice(0, -1) + decoded + l.hash
+        );
+      }
+    }(window.location))
+  </script>
+  <title>Vanta - temporary chat rooms you can share in one link</title>
+  <meta name="description" content="Vanta is a free, temporary chat room. Create a room, share the link, and talk in seconds. No account needed, and messages disappear when the room ends." />
+  <link rel="canonical" href="https://vanta2-0.vercel.app/" />
+  <meta name="robots" content="index, follow" />
+
+  <!-- Link previews. The image is the product itself, never a real room. -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Vanta" />
+  <meta property="og:title" content="Vanta - temporary chat rooms you can share in one link" />
+  <meta property="og:description" content="Create a room, share the link, and talk in seconds. No account, and messages disappear when the room ends." />
+  <meta property="og:url" content="https://vanta2-0.vercel.app/" />
+  <meta property="og:image" content="https://vanta2-0.vercel.app/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Vanta: temporary chat rooms you can share in one link" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Vanta - temporary chat rooms you can share in one link" />
+  <meta name="twitter:description" content="Create a room, share the link, and talk in seconds. No account, and messages disappear when the room ends." />
+  <meta name="twitter:image" content="https://vanta2-0.vercel.app/og-image.png" />
+
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/svg+xml" href="/icons/vanta.svg" />
+  <link rel="icon" type="image/png" sizes="48x48" href="/icons/vanta-48.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/vanta-192.png" />
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#F6F3EE" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="VANTA" />
+  <link rel="apple-touch-icon" href="/icons/vanta-touch.png" />
+    <script>
+      (function () {
+        try {
+          // one-time: 'emerald' was the old default, but the Soft Light design always
+          // painted coral, so a stored emerald is not a deliberate pick.
+          if (!localStorage.getItem('vanta_accent_v2')) {
+            var stored = localStorage.getItem('vanta_accent');
+            if (!stored || stored === 'emerald') localStorage.setItem('vanta_accent', 'coral');
+            localStorage.setItem('vanta_accent_v2', '1');
+          }
+          document.documentElement.setAttribute('data-theme', localStorage.getItem('vanta_theme') || 'light');
+          document.documentElement.setAttribute('data-accent', localStorage.getItem('vanta_accent') || 'coral');
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'light');
+          document.documentElement.setAttribute('data-accent', 'coral');
+        }
+      })();
+    </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <script type="module" crossorigin src="/assets/index-DWfNotVj.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-YBUr-r52.css">
+</head>
+
+<body>
+  <div id="root"></div>
+</body>
+
+</html>

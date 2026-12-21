@@ -10,6 +10,7 @@ export default function PasswordVerify() {
   const location = useLocation();
   const { verifyPassword, error, setError } = useRoom();
   const displayName = location.state?.displayName || '';
+  const carriedSalt = location.state?.keySalt || null;
 
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -25,7 +26,7 @@ export default function PasswordVerify() {
     try {
       // The passcode never leaves this browser. The server gets a derived verifier, and the
       // room key (also derived from the passcode) stays here.
-      const keySalt = e2ee.recallKeySalt(code);
+      const keySalt = carriedSalt || e2ee.recallKeySalt(code);
       const verifier = await e2ee.deriveVerifier(password, keySalt);
       if (e2ee.isSupported()) {
         const roomKey = await e2ee.deriveRoomKey(password, keySalt);

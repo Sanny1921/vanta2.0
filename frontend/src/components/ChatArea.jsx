@@ -13,6 +13,14 @@ export default function ChatArea({
   currentUserId,
   isRoomDeleted,
   isLocked,
+  lockedNeedsPassword,
+  onUnlock,
+  knockStatus,
+  knockFingerprint,
+  onAskToJoin,
+  knockRequests,
+  onAllowKnock,
+  onDenyKnock,
   messagesEndRef,
   roomId,
   onReply,
@@ -210,6 +218,17 @@ export default function ChatArea({
 
   return (
     <div className={`chat-area ${isRoomDeleted ? 'room-deleted' : ''}`}>
+      {Array.isArray(knockRequests) && knockRequests.length > 0 && (
+        <div className="knock-banner">
+          {knockRequests.map((request) => (
+            <div className="knock-row" key={request.knockId}>
+              <span className="knock-text"><b>{request.displayName}</b> wants to join this room</span>
+              <button type="button" className="knock-allow" onClick={() => onAllowKnock(request)}>Allow</button>
+              <button type="button" className="knock-deny" onClick={() => onDenyKnock(request)}>Deny</button>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="messages-container">
         
         {/* Empty state card */}
@@ -341,7 +360,37 @@ export default function ChatArea({
               <path d="M8 10V7a4 4 0 0 1 8 0v3" />
             </svg>
             <h3>This room is end-to-end encrypted</h3>
-            <p>Messages here can only be read with the room key. Open the invite link you were sent: typing the room code alone does not carry the key.</p>
+            {lockedNeedsPassword ? (
+              <>
+                <p>Messages here can only be read with the room key, which comes from the room password. Enter it to open this room on this device.</p>
+                <button type="button" className="btn-primary" onClick={onUnlock}>Enter password</button>
+              </>
+            ) : knockStatus === 'waiting' || knockStatus === 'asking' ? (
+              <>
+                <p>Asking the people in this room to let you in. Someone has to be inside to hand over the key.</p>
+                {knockFingerprint && <p className="knock-code">Code {knockFingerprint}</p>}
+              </>
+            ) : knockStatus === 'denied' ? (
+              <>
+                <p>Nobody let you in yet. You can ask again.</p>
+                <button type="button" className="btn-primary" onClick={onAskToJoin}>Ask again</button>
+              </>
+            ) : knockStatus === 'expired' ? (
+              <>
+                <p>Nobody answered. Someone needs to be in the room to let you in.</p>
+                <button type="button" className="btn-primary" onClick={onAskToJoin}>Ask to join</button>
+              </>
+            ) : knockStatus === 'failed' ? (
+              <>
+                <p>The key did not open. Ask again, or open the invite link you were sent.</p>
+                <button type="button" className="btn-primary" onClick={onAskToJoin}>Ask to join</button>
+              </>
+            ) : (
+              <>
+                <p>Messages here can only be read with the room key. Ask the people inside to let you in.</p>
+                <button type="button" className="btn-primary" onClick={onAskToJoin}>Ask to join</button>
+              </>
+            )}
           </div>
         </div>
       )}
@@ -362,6 +411,14 @@ ChatArea.propTypes = {
   currentUserId: PropTypes.string,
   isRoomDeleted: PropTypes.bool.isRequired,
   isLocked: PropTypes.bool,
+  knockStatus: PropTypes.string,
+  knockFingerprint: PropTypes.string,
+  onAskToJoin: PropTypes.func,
+  knockRequests: PropTypes.arrayOf(PropTypes.object),
+  onAllowKnock: PropTypes.func,
+  onDenyKnock: PropTypes.func,
+  lockedNeedsPassword: PropTypes.bool,
+  onUnlock: PropTypes.func,
   messagesEndRef: PropTypes.object,
   roomId: PropTypes.string.isRequired,
   onReply: PropTypes.func,

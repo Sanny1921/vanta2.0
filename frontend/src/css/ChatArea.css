@@ -457,3 +457,48 @@
   line-height: 1.55;
   color: var(--vanta-text-secondary);
 }
+
+/* Key request from someone joining a password-less room */
+.knock-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+  background: var(--vanta-surface);
+  border-bottom: 1px solid var(--vanta-border);
+}
+
+.knock-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--vanta-text-primary);
+}
+
+.knock-text { flex: 1; min-width: 0; }
+
+.knock-allow,
+.knock-deny {
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--vanta-border);
+  background: var(--vanta-bg);
+  color: var(--vanta-text-primary);
+  cursor: pointer;
+}
+
+.knock-allow {
+  background: var(--vanta-accent);
+  border-color: var(--vanta-accent);
+  color: #fff;
+}
+
+.knock-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 1.5px;
+  font-size: 12px !important;
+  color: var(--vanta-text-primary) !important;
+}

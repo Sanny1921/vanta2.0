@@ -10,9 +10,16 @@ import messageManager from './MessageManager.js';
 import lifecycleManager from './LifecycleManager.js';
 import { notifyRoomMessage } from '../utils/pushService.js';
 import { diagLog, diagError } from '../utils/diag.js';
+import { generateId } from '../utils/helpers.js';
 
 // Wrong-password tracking per room: roomId -> { fails: [timestamps], lockedUntil }
 const passwordFailures = new Map();
+
+// Key handoff for password-less rooms: a person already inside sends the room key to a joiner,
+// encrypted to a throwaway public key the joiner generated. The server only carries the sealed
+// blob, so it still cannot read the room.
+const KNOCK_TTL_MS = 120 * 1000;
+const knocks = new Map(); // knockId -> { knockId, roomId, socketId, roomUserId, displayName, publicKey, timer }
 
 // In-memory rate limiting map: key -> { messages: [timestamps], actions: [timestamps] }
 const rateLimits = new Map();
@@ -112,6 +119,11 @@ class SocketManager {
       socket.on(SOCKET_EVENTS.MESSAGE_REACTION, (data) =>
         this.handleMessageReaction(io, socket, data)
       );
+
+      // End-to-end encryption key handoff
+      socket.on(SOCKET_EVENTS.E2EE_KNOCK, (data) => this.handleE2eeKnock(io, socket, data));
+      socket.on(SOCKET_EVENTS.E2EE_ALLOW, (data) => this.handleE2eeAllow(io, socket, data));
+      socket.on(SOCKET_EVENTS.E2EE_DENY, (data) => this.handleE2eeDeny(io, socket, data));
 
       socket.on(SOCKET_EVENTS.RECONNECT_ROOM, (data, callback) =>
         this.handleReconnectRoom(io, socket, data, callback)
@@ -608,6 +620,111 @@ class SocketManager {
 
 
   /**
+   * A member without the room key asks the people inside to let them in.
+   * The public key is a throwaway ECDH key: the answer is sealed to it, so only this joiner
+   * can open it.
+   */
+  handleE2eeKnock(io, socket, data) {
+    try {
+      const { roomId, publicKey } = data || {};
+      if (!roomId || typeof publicKey !== 'string') return;
+      if (!/^[A-Za-z0-9_-]{40,200}$/.test(publicKey)) return;
+
+      const socketInfo = roomManager.getSocketInfo(socket.id);
+      if (!socketInfo || socketInfo.roomId !== roomId) return;
+      if (!checkRateLimit(socket.id, 3, 60000, 'actions')) return;
+
+      const room = roomManager.getRoom(roomId);
+      if (!room) return;
+
+      const knockId = generateId('KNOCK');
+      const timer = setTimeout(() => {
+        const pending = knocks.get(knockId);
+        if (!pending) return;
+        knocks.delete(knockId);
+        io.to(pending.socketId).emit(SOCKET_EVENTS.E2EE_KEY_DENIED, { knockId, reason: 'timeout' });
+        io.to(pending.roomId).emit(SOCKET_EVENTS.E2EE_KNOCK_RESOLVED, { knockId });
+      }, KNOCK_TTL_MS);
+
+      knocks.set(knockId, {
+        knockId,
+        roomId,
+        socketId: socket.id,
+        roomUserId: socketInfo.userId,
+        displayName: socketInfo.displayName,
+        publicKey,
+        timer
+      });
+
+      socket.emit(SOCKET_EVENTS.E2EE_KNOCK_SENT, { knockId });
+      // Everyone already in the room sees the request; the joiner does not need their own.
+      socket.broadcast.to(roomId).emit(SOCKET_EVENTS.E2EE_KNOCK_RECEIVED, {
+        knockId,
+        roomUserId: socketInfo.userId,
+        displayName: socketInfo.displayName,
+        publicKey
+      });
+      console.log(`[Socket] Key request ${knockId} in room ${roomId}`);
+    } catch (error) {
+      console.error('[Socket] Error handling key request:', error);
+    }
+  }
+
+  /**
+   * A member seals the room key to the joiner's throwaway public key and lets the server carry
+   * it. Nothing here can open the result.
+   */
+  handleE2eeAllow(io, socket, data) {
+    try {
+      const { roomId, knockId, ephemeralPublic, iv, wrappedKey } = data || {};
+      if (!roomId || !knockId) return;
+
+      const socketInfo = roomManager.getSocketInfo(socket.id);
+      if (!socketInfo || socketInfo.roomId !== roomId) return;
+
+      const knock = knocks.get(knockId);
+      if (!knock || knock.roomId !== roomId) return;
+
+      const isB64u = (value, min, max) => typeof value === 'string'
+        && value.length >= min && value.length <= max && /^[A-Za-z0-9_-]+$/.test(value);
+      if (!isB64u(ephemeralPublic, 40, 200) || !isB64u(iv, 8, 32) || !isB64u(wrappedKey, 20, 500)) return;
+
+      clearTimeout(knock.timer);
+      knocks.delete(knockId);
+
+      io.to(knock.socketId).emit(SOCKET_EVENTS.E2EE_KEY, {
+        knockId,
+        ephemeralPublic,
+        iv,
+        wrappedKey
+      });
+      io.to(roomId).emit(SOCKET_EVENTS.E2EE_KNOCK_RESOLVED, { knockId });
+      console.log(`[Socket] Key handed over for ${knockId} in room ${roomId}`);
+    } catch (error) {
+      console.error('[Socket] Error handling key handover:', error);
+    }
+  }
+
+  /** A member refuses, or the room decides nobody should get in. */
+  handleE2eeDeny(io, socket, data) {
+    try {
+      const { roomId, knockId } = data || {};
+      const socketInfo = roomManager.getSocketInfo(socket.id);
+      if (!socketInfo || socketInfo.roomId !== roomId) return;
+
+      const knock = knocks.get(knockId);
+      if (!knock || knock.roomId !== roomId) return;
+
+      clearTimeout(knock.timer);
+      knocks.delete(knockId);
+      io.to(knock.socketId).emit(SOCKET_EVENTS.E2EE_KEY_DENIED, { knockId, reason: 'denied' });
+      io.to(roomId).emit(SOCKET_EVENTS.E2EE_KNOCK_RESOLVED, { knockId });
+    } catch (error) {
+      console.error('[Socket] Error handling key refusal:', error);
+    }
+  }
+
+  /**
    * Handle message sending
    */
   handleMessageSend(io, socket, data) {
@@ -672,6 +789,10 @@ class SocketManager {
       if (!isMedia) {
         if (isEncryptedEnvelope(content, ROOM_LIMITS.maxEncryptedContentChars)) {
           sanitizedContent = content;
+        } else if (typeof content === 'string' && content.startsWith('vanta1.')) {
+          // An envelope we cannot store whole: refuse it. Truncating it would leave the room
+          // with a message nobody can ever read.
+          return;
         } else {
           sanitizedContent = sanitizeContent(content, 2000);
         }

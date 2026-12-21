@@ -131,6 +131,27 @@ await host.screenshot({ path: `${SHOTS}/desktop-host-reply.png`, fullPage: false
 const roomState = await (await fetch(`${API}/api/rooms/${roomId}`)).json();
 check('room is flagged encrypted on the server', roomState.e2ee === true);
 
+// ------------------------------------------------------------------ returning member without the key
+// The notification-tap case: same member, new tab, so the key is gone but the room is not.
+await sleep(11000);
+const returning = await guestContext.newPage();
+await returning.goto(`${APP}/join/${roomId}`, { waitUntil: 'networkidle' });
+await returning.waitForSelector('#displayName', { timeout: 15000 });
+await returning.fill('#displayName', 'Riya');
+await returning.locator('form button[type="submit"]').click();
+await returning.waitForURL(/\/room\//, { timeout: 15000 });
+await sleep(1500);
+const returningText = await returning.locator('body').innerText();
+check('member without the key is asked for the password', /enter password/i.test(returningText), returningText.replace(/\n+/g, ' | ').slice(0, 160));
+await returning.screenshot({ path: `${SHOTS}/phone-returning-locked.png`, fullPage: false });
+await returning.getByRole('button', { name: 'Enter password' }).click();
+await returning.waitForURL(/\/password/, { timeout: 15000 });
+await returning.fill('#password', PASSCODE);
+await returning.locator('form button[type="submit"]').click();
+await returning.waitForURL(/\/room\//, { timeout: 15000 });
+await returning.waitForFunction((t) => document.body.innerText.includes(t), SECRET, { timeout: 12000 });
+check('the password reopens the room', true);
+
 // ------------------------------------------------------------------ wrong passcode
 // The server rate-limits join actions per IP; let that window clear so this is a real test.
 await sleep(11000);
@@ -188,6 +209,22 @@ check('keyless joiner sees the encrypted notice', /end-to-end encrypted/i.test(k
 check('keyless joiner never sees the plaintext', !keylessText.includes('secret in an open room'));
 check('composer is disabled for a keyless joiner', await keyless.locator('input.message-input').isDisabled());
 await keyless.screenshot({ path: `${SHOTS}/phone-keyless-locked.png`, fullPage: false });
+
+// Joining by room code must work for everyone: ask the people inside for the key.
+await keyless.getByRole('button', { name: 'Ask to join' }).click();
+await sleep(1200);
+check('the joiner is told it is waiting', /asking the people in this room/i.test(await keyless.locator('body').innerText()));
+await keyless.screenshot({ path: `${SHOTS}/phone-keyless-waiting.png`, fullPage: false });
+
+// Someone inside gets the request and hands the key over.
+await openHost.waitForSelector('.knock-allow', { timeout: 15000 });
+check('a member inside sees the request', /wants to join this room/i.test(await openHost.locator('.knock-banner').innerText()));
+await openHost.screenshot({ path: `${SHOTS}/desktop-member-prompt.png`, fullPage: false });
+await openHost.locator('.knock-allow').first().click();
+await keyless.waitForFunction((t) => document.body.innerText.includes(t), 'secret in an open room', { timeout: 15000 });
+check('after Allow the joiner reads the room', true);
+check('the composer works for the joiner', !(await keyless.locator('input.message-input').isDisabled()));
+await keyless.screenshot({ path: `${SHOTS}/phone-keyless-allowed.png`, fullPage: false });
 
 // The server rate-limits join actions per IP; let that window clear before the last join.
 await sleep(11000);

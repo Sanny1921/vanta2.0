@@ -270,6 +270,75 @@ check('password-less room stores ciphertext too', openStored[0]?.content === ope
 check('link key decrypts it', (await decryptText(linkKey, openCreated.roomId, openEnvelope)) === SECRET_ONE);
 check('a keyless joiner cannot read it', (await decryptText(crypto.getRandomValues(new Uint8Array(32)), openCreated.roomId, openEnvelope)) === null);
 
+// ================================================================ key handoff (knock / allow)
+// A password-less room: someone joining by room code has no key, so a member inside seals the
+// room key to their throwaway public key. The server must only ever carry the sealed blob.
+const knockPair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']);
+const knockPublic = b64u(new Uint8Array(await crypto.subtle.exportKey('raw', knockPair.publicKey)));
+
+const knocker = await connect();
+const knockerJoin = await call(knocker, 'join-room', {
+  roomId: openCreated.roomId,
+  displayName: 'NoKey'
+});
+check('joiner by room code gets in without a key', !knockerJoin.error && knockerJoin.roomId === openCreated.roomId, knockerJoin.error || '');
+check('joiner is told the room is encrypted', knockerJoin.settings?.e2ee === true);
+check('joiner cannot read the history yet', (await decryptText(linkKey, openCreated.roomId, knockerJoin.messages?.[0]?.content)) === SECRET_ONE && !knockerJoin.settings?.keySalt);
+
+const knockReceived = waitFor(open, 'e2ee-knock-received', (d) => d.publicKey === knockPublic);
+knocker.emit('e2ee-knock', { roomId: openCreated.roomId, publicKey: knockPublic });
+const knock = await knockReceived;
+check('members inside see the key request', knock.displayName === 'NoKey' && !!knock.knockId);
+
+// Member side: seal the room key to the joiner's throwaway public key
+const eph = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']);
+const joinerPub = await crypto.subtle.importKey('raw', fromB64u(knockPublic), { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: joinerPub }, eph.privateKey, 256));
+const kek = await crypto.subtle.importKey('raw', shared, { name: 'AES-GCM' }, false, ['encrypt']);
+const knockIv = crypto.getRandomValues(new Uint8Array(12));
+const wrapped = new Uint8Array(await crypto.subtle.encrypt(
+  { name: 'AES-GCM', iv: knockIv, additionalData: encoder.encode(`knock|${openCreated.roomId.toUpperCase()}`) },
+  kek,
+  linkKey
+));
+
+const keyDelivery = waitFor(knocker, 'e2ee-key', (d) => d.knockId === knock.knockId);
+open.emit('e2ee-allow', {
+  roomId: openCreated.roomId,
+  knockId: knock.knockId,
+  ephemeralPublic: b64u(new Uint8Array(await crypto.subtle.exportKey('raw', eph.publicKey))),
+  iv: b64u(knockIv),
+  wrappedKey: b64u(wrapped)
+});
+const deliveredKey = await keyDelivery;
+check('the sealed key reaches the joiner', !!deliveredKey.wrappedKey);
+check('the relayed blob is not the room key', deliveredKey.wrappedKey !== b64u(linkKey));
+
+// Joiner side: open it with the throwaway private key
+const ephPub = await crypto.subtle.importKey('raw', fromB64u(deliveredKey.ephemeralPublic), { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+const shared2 = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: ephPub }, knockPair.privateKey, 256));
+const kek2 = await crypto.subtle.importKey('raw', shared2, { name: 'AES-GCM' }, false, ['decrypt']);
+const openedKey = new Uint8Array(await crypto.subtle.decrypt(
+  { name: 'AES-GCM', iv: fromB64u(deliveredKey.iv), additionalData: encoder.encode(`knock|${openCreated.roomId.toUpperCase()}`) },
+  kek2,
+  fromB64u(deliveredKey.wrappedKey)
+));
+check('the joiner recovers the exact room key', Buffer.from(openedKey).equals(Buffer.from(linkKey)));
+check('the joiner can now read the room', (await decryptText(openedKey, openCreated.roomId, openEnvelope)) === SECRET_ONE);
+check('the server never held the room key', !serverLog.join('\n').includes(b64u(linkKey)));
+
+// Refusal keeps them out
+const knock2Pair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']);
+const knock2Public = b64u(new Uint8Array(await crypto.subtle.exportKey('raw', knock2Pair.publicKey)));
+const knock2Received = waitFor(open, 'e2ee-knock-received', (d) => d.publicKey === knock2Public);
+knocker.emit('e2ee-knock', { roomId: openCreated.roomId, publicKey: knock2Public });
+const knock2 = await knock2Received;
+const deniedEvent = waitFor(knocker, 'e2ee-key-denied', (d) => d.knockId === knock2.knockId);
+open.emit('e2ee-deny', { roomId: openCreated.roomId, knockId: knock2.knockId });
+const denial = await deniedEvent;
+check('a refusal reaches the joiner', denial.reason === 'denied');
+knocker.close();
+
 // ================================================================ photos and voice notes
 const photoBytes = crypto.randomBytes(240 * 1024); // a photo-sized blob
 const sealedPhoto = await encryptMedia(hostKey, roomId, new Uint8Array(photoBytes));

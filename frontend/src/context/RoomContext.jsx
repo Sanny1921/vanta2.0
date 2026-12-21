@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, useEffect } from 'react';
+import { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import socketService from '../services/socketService';
 import { normalizeErrorCode, ROOM_GONE_CODES } from '../utils/errors';
@@ -27,7 +27,11 @@ const readMessages = async (list, roomId) => {
     const next = { ...msg, type: msg.type || 'user' };
     if (!e2ee.isEnvelope(next.content)) return next;
     const plain = await e2ee.decryptText(roomId || next.roomId, next.content);
-    return { ...next, content: plain === null ? 'Encrypted message' : plain };
+    // Keep the sealed body: the key can still arrive later (a member hands it over), and then
+    // the message is read rather than staying a placeholder.
+    return plain === null
+      ? { ...next, content: 'Encrypted message', sealed: next.content }
+      : { ...next, content: plain };
   }));
 };
 
@@ -43,6 +47,12 @@ export const RoomProvider = ({ children }) => {
   const [roomSettings, setRoomSettings] = useState(null);
   // Set when the server says the room we were in is gone (restart, spin-down, expiry).
   const [roomGone, setRoomGone] = useState(null);
+
+  // Latest message list for callbacks that run outside render (key handover, resync).
+  const messagesRef = useRef([]);
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
 
   // UI state
   const [loading, setLoading] = useState(false);
@@ -311,6 +321,25 @@ export const RoomProvider = ({ children }) => {
     setMessages(prev => [...prev, message]);
   }, []);
 
+  /**
+   * Read again every message that arrived before this device had the room key. Called once the
+   * key is in hand, whichever way it came.
+   */
+  const decryptPending = useCallback(async (roomIdArg) => {
+    const roomKey = roomIdArg || currentRoom || sessionStorage.getItem('vanta_room_id');
+    const snapshot = messagesRef.current || [];
+    if (!snapshot.some(m => m.sealed)) return;
+    const decrypted = await Promise.all(snapshot.map(async (msg) => {
+      if (!msg.sealed) return msg;
+      const plain = await e2ee.decryptText(roomKey, msg.sealed);
+      if (plain === null) return msg;
+      const next = { ...msg, content: plain };
+      delete next.sealed;
+      return next;
+    }));
+    setMessages(decrypted);
+  }, [currentRoom]);
+
   const updateMessageSeen = useCallback((messageId, seenBy) => {
     setMessages(prev => prev.map(msg => msg.messageId === messageId ? { ...msg, seenBy } : msg));
   }, []);
@@ -473,6 +502,7 @@ export const RoomProvider = ({ children }) => {
     leaveRoom,
     sendMessage,
     addMessage,
+    decryptPending,
     deleteMessage,
     updateMessageSeen,
     updateMessageReactions,
