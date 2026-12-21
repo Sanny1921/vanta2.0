@@ -3,6 +3,7 @@ import InviteShare from './InviteShare';
 import { IconX } from './icons';
 import { getAppUrl } from '../config/constants';
 import '../css/ParticipantList.css'; // Reuse overlay/modal styles for consistency
+import e2ee from '../services/e2ee';
 
 export default function RoomDetailsModal({
   roomId,
@@ -63,7 +64,7 @@ export default function RoomDetailsModal({
               {settings?.hasPassword ? 'Private' : 'Public'}
             </span>
           </div>
-          {roomId && <InviteShare url={`${getAppUrl()}/join/${roomId}`} roomName={settings?.roomName} />}
+          {roomId && <InviteShare url={e2ee.inviteUrl(getAppUrl(), roomId)} roomName={settings?.roomName} />}
         </div>
       </div>
     </div>

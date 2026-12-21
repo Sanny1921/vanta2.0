@@ -6,6 +6,7 @@ import { useUI } from '../context/UIContext';
 import { normalizeErrorCode } from '../utils/errors';
 import socketService from '../services/socketService';
 import { getAppUrl } from '../config/constants';
+import e2ee from '../services/e2ee';
 import { recallRoomSession } from '../services/roomSession';
 import ThemeSwitcher from '../components/ThemeSwitcher';
 import { IconX, IconMore, IconClock } from '../components/icons';
@@ -342,6 +343,10 @@ export default function Home() {
     }
 
     const code = roomId.toUpperCase();
+    // A room without a password carries its key in the link's fragment. Read it first, so the
+    // room opens readable instead of showing ciphertext.
+    e2ee.adoptLinkKey(code);
+    e2ee.adoptLinkSalt(code);
     let cancelled = false;
     setJoinForm((prev) => ({ ...prev, roomId: code }));
     setJoinLookup({ status: 'checking', roomName: '' });
@@ -387,21 +392,42 @@ export default function Home() {
     try {
       diagLog(`${DIAG_PREFIX} Create request start`);
       setWakingServer(!socketService.isConnected);
+
+      // A password room is end-to-end encrypted: the room key is derived from the passcode here
+      // and only a separate verifier is sent. A room without a password stays open, exactly as
+      // Vanta has always worked, and its messages are not encrypted.
+      const passcode = (createForm.password || '').trim();
+      const encrypted = e2ee.isSupported() && !!passcode;
+      let verifier = passcode || null;
+      let keySalt = null;
+      let roomKey = null;
+      if (encrypted) {
+        keySalt = e2ee.newKeySalt();
+        verifier = await e2ee.deriveVerifier(passcode, keySalt);
+        roomKey = await e2ee.deriveRoomKey(passcode, keySalt);
+      }
+
       const response = await createRoom({
         hostDisplayName: createForm.hostDisplayName,
         roomName: createForm.roomName.trim() || null,
         autoDeleteMinutes: parseInt(createForm.autoDeleteMinutes),
         roomLifespanMinutes: parseInt(createForm.roomLifespanMinutes),
         memberLimit: parseInt(createForm.memberLimit) || 5,
-        password: createForm.password || null
+        password: verifier,
+        keySalt,
+        e2ee: encrypted
       });
+
+      if (roomKey) e2ee.setRoomKey(response.roomId, roomKey, 'pass');
+      if (keySalt) e2ee.rememberKeySalt(response.roomId, keySalt);
       diagLog(`${DIAG_PREFIX} Create request success`, response);
 
       // Close create modal and show details screen
       setIsCreateModalOpen(false);
 
       const appUrl = getAppUrl();
-      const resolvedRoomUrl = `${appUrl}/join/${response.roomId}`;
+      // For a room without a password this is where the key travels.
+      const resolvedRoomUrl = e2ee.inviteUrl(appUrl, response.roomId);
 
       setCreatedRoomData({
         roomId: response.roomId,
@@ -642,6 +668,10 @@ export default function Home() {
             <div className="info-grid-item">
               <span className="info-label">Max Users</span>
               <span className="info-value">{createdRoomData.settings.maxUsers}</span>
+            </div>
+            <div className="info-grid-item">
+              <span className="info-label">Encryption</span>
+              <span className="info-value">{createdRoomData.password ? 'End-to-end' : 'Off (open room)'}</span>
             </div>
           </div>
 
@@ -1122,7 +1152,14 @@ export default function Home() {
                   value={createForm.password}
                   onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })}
                 />
-                <small className="field-help">Leave empty to create a public room.</small>
+                <small className="field-help">
+                  With a password, this room is end-to-end encrypted: messages are locked on each
+                  device, and the password is the key. Anyone who knows it can read the room.
+                </small>
+                <small className="field-help">
+                  Leave it empty and the room is open: anyone with the room code walks in, and
+                  messages are not encrypted.
+                </small>
               </div>
 
               <div className="form-group">

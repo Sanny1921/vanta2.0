@@ -9,6 +9,7 @@ import { isSoundOn, setSoundOn } from '../services/soundService';
 import { subscribeRoomPush, unsubscribeRoomPush } from '../services/pushService';
 import { requestNotificationPermission } from '../services/notificationService';
 import '../css/RoomHeader.css';
+import e2ee from '../services/e2ee';
 
 export default function RoomHeader({
   roomId,
@@ -87,8 +88,8 @@ export default function RoomHeader({
   };
 
   const getInviteLink = () => {
-    const appUrl = getAppUrl();
-    return `${appUrl}/join/${roomId}`;
+    // A room without a password carries its key in the link's fragment.
+    return e2ee.inviteUrl(getAppUrl(), roomId);
   };
 
   const voiceParticipantCount = voiceParticipants?.length ?? 0;

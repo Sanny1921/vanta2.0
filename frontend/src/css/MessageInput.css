@@ -897,3 +897,16 @@
   opacity: 0.5;
   cursor: default;
 }
+
+/* A camera error belongs under the preview, never over the thing being captured */
+.camera-error {
+  width: 100%;
+  text-align: center;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #ffe0d8;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  padding: 8px 12px;
+}

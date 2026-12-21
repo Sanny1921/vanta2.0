@@ -1,8 +1,9 @@
-import { createContext, useContext, useState, useCallback, useEffect } from 'react';
+import { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import socketService from '../services/socketService';
 import { normalizeErrorCode, ROOM_GONE_CODES } from '../utils/errors';
 import { rememberRoomSession, forgetRoomSession } from '../services/roomSession';
+import e2ee from '../services/e2ee';
 import { diagLog, diagError } from '../utils/diag';
 
 const RoomContext = createContext();
@@ -18,6 +19,22 @@ const deduplicateParticipants = (list) => {
   });
 };
 
+// Message bodies arrive encrypted (an opaque envelope) or as plain system text. Decrypt what
+// can be read with this room's key and leave the rest alone.
+const readMessages = async (list, roomId) => {
+  const incoming = Array.isArray(list) ? list : [];
+  return Promise.all(incoming.map(async (msg) => {
+    const next = { ...msg, type: msg.type || 'user' };
+    if (!e2ee.isEnvelope(next.content)) return next;
+    const plain = await e2ee.decryptText(roomId || next.roomId, next.content);
+    // Keep the sealed body: the key can still arrive later (a member hands it over), and then
+    // the message is read rather than staying a placeholder.
+    return plain === null
+      ? { ...next, content: 'Encrypted message', sealed: next.content }
+      : { ...next, content: plain };
+  }));
+};
+
 export const RoomProvider = ({ children }) => {
   // Room state
   const [currentRoom, setCurrentRoom] = useState(null);
@@ -31,6 +48,12 @@ export const RoomProvider = ({ children }) => {
   // Set when the server says the room we were in is gone (restart, spin-down, expiry).
   const [roomGone, setRoomGone] = useState(null);
 
+  // Latest message list for callbacks that run outside render (key handover, resync).
+  const messagesRef = useRef([]);
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
   // UI state
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -42,7 +65,7 @@ export const RoomProvider = ({ children }) => {
     socketService.connect();
   }, []);
 
-  const applySnapshot = useCallback((response) => {
+  const applySnapshot = useCallback(async (response) => {
     if (response.error) {
       console.error('[RoomContext] Snapshot failed:', response.error);
       // Only a dead room clears the session. A lost member record is recoverable.
@@ -75,10 +98,7 @@ export const RoomProvider = ({ children }) => {
     }
 
     if (response.messages) {
-      setMessages(response.messages.map(msg => ({
-        ...msg,
-        type: msg.type || 'user'
-      })));
+      setMessages(await readMessages(response.messages, response.roomId));
     }
   }, []);
 
@@ -179,7 +199,7 @@ export const RoomProvider = ({ children }) => {
   const joinRoom = useCallback((data) => {
     diagLog(`${DIAG_PREFIX} joinRoom start`, data);
     return new Promise((resolve, reject) => {
-      socketService.joinRoom(data, (response) => {
+      socketService.joinRoom(data, async (response) => {
         diagLog(`${DIAG_PREFIX} joinRoom response`, response);
         if (response.error) {
           diagError(`${DIAG_PREFIX} joinRoom failure`, response.error);
@@ -190,16 +210,14 @@ export const RoomProvider = ({ children }) => {
           diagLog(`${DIAG_PREFIX} joinRoom password required`, {
             roomId: data.roomId
           });
-          resolve({ requiresPassword: true });
+          // The salt is public; the password screen needs it to derive the room key.
+          e2ee.rememberKeySalt(data.roomId, response.keySalt);
+          resolve({ requiresPassword: true, keySalt: response.keySalt || null });
         } else {
           setCurrentRoom(response.roomId);
           setRoomUserId(response.roomUserId);
           setDisplayName(response.displayName || data.displayName);
-          const historicalMessages = (response.messages || []).map(msg => ({
-            ...msg,
-            type: msg.type || 'user'
-          }));
-          setMessages(historicalMessages);
+          setMessages(await readMessages(response.messages, response.roomId));
           const uniqueParticipants = deduplicateParticipants(response.participants);
           setParticipants(uniqueParticipants);
           setTotalUsers(uniqueParticipants.length);
@@ -233,7 +251,7 @@ export const RoomProvider = ({ children }) => {
 
   const verifyPassword = useCallback((data) => {
     return new Promise((resolve, reject) => {
-      socketService.verifyPassword(data, (response) => {
+      socketService.verifyPassword(data, async (response) => {
         if (response.error) {
           setError(response.error);
           reject(response.error);
@@ -241,11 +259,7 @@ export const RoomProvider = ({ children }) => {
           setCurrentRoom(response.roomId);
           setRoomUserId(response.roomUserId);
           setDisplayName(response.displayName || data.displayName);
-          const historicalMessages = (response.messages || []).map(msg => ({
-            ...msg,
-            type: msg.type || 'user'
-          }));
-          setMessages(historicalMessages);
+          setMessages(await readMessages(response.messages, response.roomId));
           const uniqueParticipants = deduplicateParticipants(response.participants);
           setParticipants(uniqueParticipants);
           setTotalUsers(uniqueParticipants.length);
@@ -292,12 +306,13 @@ export const RoomProvider = ({ children }) => {
     }
   }, [currentRoom]);
 
-  const sendMessage = useCallback((content) => {
+  const sendMessage = useCallback(async (content) => {
     if (currentRoom && displayName) {
+      const payload = (await e2ee.encryptText(currentRoom, content)) || content;
       socketService.sendMessage({
         roomId: currentRoom,
         senderDisplayName: displayName,
-        content
+        content: payload
       });
     }
   }, [currentRoom, displayName]);
@@ -305,6 +320,25 @@ export const RoomProvider = ({ children }) => {
   const addMessage = useCallback((message) => {
     setMessages(prev => [...prev, message]);
   }, []);
+
+  /**
+   * Read again every message that arrived before this device had the room key. Called once the
+   * key is in hand, whichever way it came.
+   */
+  const decryptPending = useCallback(async (roomIdArg) => {
+    const roomKey = roomIdArg || currentRoom || sessionStorage.getItem('vanta_room_id');
+    const snapshot = messagesRef.current || [];
+    if (!snapshot.some(m => m.sealed)) return;
+    const decrypted = await Promise.all(snapshot.map(async (msg) => {
+      if (!msg.sealed) return msg;
+      const plain = await e2ee.decryptText(roomKey, msg.sealed);
+      if (plain === null) return msg;
+      const next = { ...msg, content: plain };
+      delete next.sealed;
+      return next;
+    }));
+    setMessages(decrypted);
+  }, [currentRoom]);
 
   const updateMessageSeen = useCallback((messageId, seenBy) => {
     setMessages(prev => prev.map(msg => msg.messageId === messageId ? { ...msg, seenBy } : msg));
@@ -468,6 +502,7 @@ export const RoomProvider = ({ children }) => {
     leaveRoom,
     sendMessage,
     addMessage,
+    decryptPending,
     deleteMessage,
     updateMessageSeen,
     updateMessageReactions,

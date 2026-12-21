@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import PropTypes from 'prop-types';
 import { useUI } from '../context/UIContext';
+import e2ee from '../services/e2ee';
 import '../css/MessageInput.css';
 import { IconX, IconFlipCamera } from './icons';
 
@@ -255,6 +256,8 @@ export default function MessageInput({
   onSendMessage,
   onSendVoiceMessage,
   onSendImageMessage,
+  maxEncryptedBytes,
+  disabledPlaceholder,
   onTypingStart,
   onTypingStop,
   onRecordingStart = () => {},
@@ -298,6 +301,8 @@ export default function MessageInput({
 
   // In-chat camera states
   const [showCamera, setShowCamera] = useState(false);
+  // Shown inside the camera sheet, under the preview, so it never covers what is being captured.
+  const [cameraError, setCameraError] = useState('');
   const [cameraFacing, setCameraFacing] = useState('environment');
   const [canFlipCamera, setCanFlipCamera] = useState(false);
   const [isFlippingCamera, setIsFlippingCamera] = useState(false);
@@ -536,13 +541,17 @@ export default function MessageInput({
         throw new Error('Not joined to any room.');
       }
 
+      // End-to-end encryption: the audio is encrypted here, so the file the server stores is
+      // ciphertext. The key that opens it rides on the file URL's fragment.
+      const sealed = await e2ee.encryptMedia(roomId, new Uint8Array(await audioBlob.arrayBuffer()));
+
       const response = await fetch(uploadUrl, {
         method: 'POST',
         headers: {
           'Content-Type': audioBlob.type || 'audio/webm',
           'x-room-user-id': roomUserId
         },
-        body: audioBlob
+        body: sealed ? sealed.data : audioBlob
       });
 
       if (!response.ok) {
@@ -553,7 +562,8 @@ export default function MessageInput({
       const data = await response.json();
 
       if (onSendVoiceMessage) {
-        onSendVoiceMessage(data.fileUrl, recordingTime);
+        const mediaUrl = sealed ? `${data.fileUrl}${e2ee.mediaFragment(sealed.iv)}` : data.fileUrl;
+        onSendVoiceMessage(mediaUrl, recordingTime);
       }
 
       discardRecording();
@@ -593,6 +603,16 @@ export default function MessageInput({
     e.preventDefault();
 
     if (!message.trim() || disabled) return;
+
+    // An encrypted message is longer than the text it carries. Stop before sending something
+    // the server would cut short, which would arrive unreadable at the other end.
+    if (e2ee.hasRoomKey(roomId) && maxEncryptedBytes) {
+      const bytes = new TextEncoder().encode(message.trim()).length;
+      if (bytes > maxEncryptedBytes) {
+        showToast('This message is too long to send. Shorten it and try again.', 'error');
+        return;
+      }
+    }
 
     onSendMessage(message.trim());
     setMessage('');
@@ -641,6 +661,7 @@ export default function MessageInput({
       });
       cameraStreamRef.current = stream;
       setCameraFacing(facing);
+      setCameraError('');
       setShowCamera(true);
       setTimeout(() => {
         if (cameraVideoRef.current) {
@@ -660,24 +681,46 @@ export default function MessageInput({
   const flipCamera = async () => {
     if (isFlippingCamera) return;
     const next = cameraFacing === 'environment' ? 'user' : 'environment';
+    const previous = cameraStreamRef.current;
     setIsFlippingCamera(true);
+    setCameraError('');
+
+    // Phones will not hand out a second camera while the first one is still running: the
+    // request fails with NotReadableError and the switch looks broken. Release the current
+    // stream first, so the new camera is free to open. A short black frame is the cost.
+    if (previous) {
+      previous.getTracks().forEach((track) => track.stop());
+      cameraStreamRef.current = null;
+    }
+
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: next },
         audio: false
       });
-      const previous = cameraStreamRef.current;
       cameraStreamRef.current = stream;
       setCameraFacing(next);
       if (cameraVideoRef.current) {
         cameraVideoRef.current.srcObject = stream;
       }
-      if (previous) {
-        previous.getTracks().forEach((track) => track.stop());
-      }
     } catch (err) {
-      console.error('[MessageInput] Camera flip error:', err);
-      showToast('Could not switch camera. Please try again.', 'error');
+      // This device has no second camera, or the system refused it. Go back to the camera we
+      // had and stop offering the switch: a phone with one camera is not an error.
+      console.warn('[MessageInput] Camera flip unavailable:', (err && err.name) || err);
+      try {
+        const restored = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: cameraFacing },
+          audio: false
+        });
+        cameraStreamRef.current = restored;
+        if (cameraVideoRef.current) {
+          cameraVideoRef.current.srcObject = restored;
+        }
+      } catch (restoreError) {
+        console.error('[MessageInput] Camera could not be reopened:', restoreError);
+        setCameraError('The camera stopped. Close this and open it again.');
+      }
+      setCanFlipCamera(false);
     } finally {
       setIsFlippingCamera(false);
     }
@@ -693,6 +736,7 @@ export default function MessageInput({
     }
     setCanFlipCamera(false);
     setIsFlippingCamera(false);
+    setCameraError('');
     setShowCamera(false);
   };
 
@@ -786,13 +830,17 @@ export default function MessageInput({
         throw new Error('Not joined to any room.');
       }
 
+      // End-to-end encryption: the photo is encrypted here, so the file the server stores is
+      // ciphertext. The key that opens it rides on the file URL's fragment.
+      const sealed = await e2ee.encryptMedia(roomId, new Uint8Array(await imageBlob.arrayBuffer()));
+
       const response = await fetch(uploadUrl, {
         method: 'POST',
         headers: {
           'Content-Type': imageBlob.type || 'image/jpeg',
           'x-room-user-id': roomUserId
         },
-        body: imageBlob
+        body: sealed ? sealed.data : imageBlob
       });
 
       if (!response.ok) {
@@ -803,7 +851,8 @@ export default function MessageInput({
       const data = await response.json();
 
       if (onSendImageMessage) {
-        onSendImageMessage(data.fileUrl);
+        const mediaUrl = sealed ? `${data.fileUrl}${e2ee.mediaFragment(sealed.iv)}` : data.fileUrl;
+        onSendImageMessage(mediaUrl);
       }
 
       discardImage();
@@ -1075,7 +1124,7 @@ export default function MessageInput({
             ref={inputRef}
             type="text"
             className="message-input"
-            placeholder={disabled ? 'Room deleted...' : 'Type a message...'}
+            placeholder={disabled ? (disabledPlaceholder || 'Room deleted...') : 'Type a message...'}
             value={message}
             onChange={handleChange}
             disabled={disabled}
@@ -1119,6 +1168,7 @@ export default function MessageInput({
         <div className="camera-modal" onClick={closeCamera}>
           <div className="camera-modal-content" onClick={(e) => e.stopPropagation()}>
             <video ref={cameraVideoRef} autoPlay playsInline muted className="camera-preview" />
+            {cameraError && <div className="camera-error" role="status">{cameraError}</div>}
             <div className="camera-controls">
               <button type="button" className="btn-camera-cancel" onClick={closeCamera}>
                 Cancel
@@ -1158,6 +1208,8 @@ MessageInput.propTypes = {
   onSendMessage: PropTypes.func.isRequired,
   onSendVoiceMessage: PropTypes.func.isRequired,
   onSendImageMessage: PropTypes.func,
+  maxEncryptedBytes: PropTypes.number,
+  disabledPlaceholder: PropTypes.string,
   onTypingStart: PropTypes.func.isRequired,
   onTypingStop: PropTypes.func.isRequired,
   onRecordingStart: PropTypes.func,

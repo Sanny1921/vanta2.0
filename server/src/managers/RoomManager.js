@@ -42,6 +42,15 @@ class RoomManager {
     // Track password status in settings for client consumption
     settings.hasPassword = false;
 
+    // End-to-end encryption. The browser sends the public salt it used with the passcode to
+    // derive the room key, and says whether the room is encrypted. The key itself never
+    // reaches this process, so nothing here can decrypt a message.
+    const keySalt = (typeof options.keySalt === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(options.keySalt))
+      ? options.keySalt
+      : null;
+    settings.e2ee = options.e2ee === true;
+    settings.keySalt = keySalt;
+
     const hostAccessToken = generateId('HOST');
     const hostUserId = generateId('USER');
 
@@ -56,6 +65,7 @@ class RoomManager {
       autoDeleteMs: settings.autoDeleteMinutes * 60 * 1000,
       maxUsers: settings.maxUsers,
       password: null,
+      keySalt,
       settings,
       isTerminating: false,
       terminatingAt: null,
@@ -89,7 +99,10 @@ class RoomManager {
         roomLifespanMinutes: settings.roomLifespanMinutes,
         autoDeleteMinutes: settings.autoDeleteMinutes,
         maxUsers: settings.maxUsers,
-        hasPassword: false
+        hasPassword: false,
+        e2ee: settings.e2ee,
+        keySalt: settings.keySalt,
+        contentLimit: ROOM_LIMITS.maxEncryptedContentChars
       }
     };
   }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useRoom } from '../context/RoomContext';
+import e2ee from '../services/e2ee';
 import '../css/PasswordVerify.css';
 
 export default function PasswordVerify() {
@@ -9,6 +10,7 @@ export default function PasswordVerify() {
   const location = useLocation();
   const { verifyPassword, error, setError } = useRoom();
   const displayName = location.state?.displayName || '';
+  const carriedSalt = location.state?.keySalt || null;
 
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -19,16 +21,29 @@ export default function PasswordVerify() {
     setLoading(true);
     setError(null);
 
+    const code = roomId.toUpperCase();
+
     try {
+      // The passcode never leaves this browser. The server gets a derived verifier, and the
+      // room key (also derived from the passcode) stays here.
+      const keySalt = carriedSalt || e2ee.recallKeySalt(code);
+      const verifier = await e2ee.deriveVerifier(password, keySalt);
+      if (e2ee.isSupported()) {
+        const roomKey = await e2ee.deriveRoomKey(password, keySalt);
+        if (roomKey) e2ee.setRoomKey(code, roomKey, 'pass');
+      }
+
       await verifyPassword({
-        roomId: roomId.toUpperCase(),
+        roomId: code,
         displayName,
-        password,
+        password: verifier,
         roomUserId: sessionStorage.getItem('vanta_room_user_id'),
         hostAccessToken: sessionStorage.getItem('vanta_host_access_token')
       });
-      navigate(`/room/${roomId.toUpperCase()}`);
+      navigate(`/room/${code}`);
     } catch (err) {
+      // A wrong passcode must not leave a wrong key behind.
+      e2ee.clearRoomKey(code);
       console.error('Password verification failed:', err);
     } finally {
       setLoading(false);
